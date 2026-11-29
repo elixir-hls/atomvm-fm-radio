@@ -4,7 +4,10 @@ defmodule FMRadio do
   demodulator to the I2S amplifiers inside the FPGA; Elixir sets the RTL-SDR up, starts /
   stops the instance `radio` and controls it while it runs (tuning, volume, level).
   """
-  use EHLS, blocks: [EHLS.USBHost, EHLS.I2S, EHLS.RPiDisplay35], peripherals: [:lcd]
+  # I2S on J5's free pins beside the USB3300 (J4 / J5); on the soft USB PHY the config moves the blocks (README)
+  use EHLS,
+    blocks: [EHLS.USBHost, {EHLS.I2S, pins: [lrclk: "j5:2", bclk: "j5:6", dout: "j5:7"]}, EHLS.RPiDisplay35],
+    peripherals: [:lcd]
 
   # Saturation, to 16 bits and to the 8 bits of offset binary
   defhls sat16(v :: s32) :: s16 do
