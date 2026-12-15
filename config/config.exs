@@ -3,8 +3,9 @@ import Config
 # the board, the Sipeed Tang Primer 25K (atomvm-tang25k-hls); FMRadio.start/0 runs on it (FMDemo: the scripted run)
 config :elixir_hls, target: :tang25k, start: FMRadio
 
-# the placement with the most Fmax margin (sweep_soc.sh: 13.5%, on the ULPI clock; the default, 2 and 3 leave under 5%)
-config :elixir_hls, gowin: [place: 1]
+# the placement and routing that leave the timing a margin (with elixir_hls 0.2.0: 18.3%, on the ULPI clock; place 1
+# with the default routing leaves 4.7% there)
+config :elixir_hls, gowin: [place: 1, route: 2]
 
 # the instances in the FPGA on the host too (mix compile, mix test): the radio's source and sink, usb_bulk_in and
 # i2s_out, are blocks of the SoC and have no CPU version
