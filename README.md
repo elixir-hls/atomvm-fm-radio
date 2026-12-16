@@ -19,7 +19,9 @@ the USB host's PHY, two MAX98357A I2S amplifiers (one per channel) on PMOD J5 an
 3.5inch RPi Display with its touch panel.
 
 ```elixir
-use EHLS, blocks: [EHLS.USBHost, EHLS.I2S, EHLS.RPiDisplay35], peripherals: [:lcd]
+use EHLS,
+  blocks: [EHLS.USBHost, {EHLS.I2S, pins: [lrclk: "j5:2", bclk: "j5:6", dout: "j5:7"]}, EHLS.RPiDisplay35],
+  peripherals: [:lcd]
 
 # the demodulator in four stream functions (lib/fm_radio.ex), joined with |>
 defhls channel(iq :: stream(u16)) :: stream(u16) do                   # channel filter
@@ -148,9 +150,29 @@ list: `chan.sh` (channel filter), `disc.sh`
 ## Hardware
 
 Tang Primer 25K Dock with a USB3300 ULPI PHY (PMOD J4 / J5), an RTL-SDR (R828D) on it,
-MAX98357A I2S amplifiers (J5) and the 3.5inch RPi Display (J6), on the packages' default pins
-(their READMEs). The RTL-SDR works attached directly to the USB3300 or behind one USB 2.0 hub.
-The PHY's RESET is left unconnected.
+MAX98357A I2S amplifiers on J5's free pins (J5-7 LRCLK, J5-8 BCLK, J5-6 DIN) and the 3.5inch
+RPi Display (J6, its default). The RTL-SDR works attached directly to the USB3300 or behind one
+USB 2.0 hub. The PHY's RESET is left unconnected.
+
+### On the soft USB PHY (no USB3300)
+
+The same source runs with the USB host on atomvm-tang25k-usb-host's soft PHY: its PMOD board on
+J4 (the RTL-SDR on it), the amplifiers on one row of J5 (J5-9 LRCLK, J5-7 BCLK, J5-5 DIN), the
+display on J6. The wiring comes from the config, e.g. config/local.exs:
+
+```elixir
+import Config
+
+config :elixir_hls,
+  block_options: [
+    {EHLS.USBHost, phy: "soft"},
+    {EHLS.I2S, pins: [lrclk: "j5:1", bclk: "j5:2", dout: "j5:3"]}
+  ]
+```
+
+and in hls.env the soft PHY's clocks, whose margin moves with the placement (they still meet
+their constraint): `export EHLS_MARGIN_WAIVE='usbphy_pclk,usbphy_clk60'`. The SoC uses about 3%
+more of the FPGA (CLS 85%).
 
 ## License
 
