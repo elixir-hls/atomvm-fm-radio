@@ -127,7 +127,7 @@ mix ehls.flash --standalone                           # power on -> the radio
 ```
 
 The application's settings are in config/config.exs: the target, the module that starts
-(`start: FMRadio`; `start: FMDemo` for the scripted run), Gowin's placement and routing (`gowin: [place: 1, route: 2]`,
+(`start: FMRadio`; `start: FMDemo` for the scripted run), Gowin's placement and routing (`gowin: [place: 2, route: 2]`,
 one that leaves every clock an Fmax margin) and the instances in the FPGA on the host too
 (`placement: :fpga`). Where the tools are on this machine (`GOWIN_HOME`, `UART_PORT`,
 `ATOMVM_TANG25K`, ...) goes into config/local.exs (not committed) when they are neither found nor
@@ -171,8 +171,8 @@ config :elixir_hls,
 ```
 
 and in hls.env the soft PHY's clocks, whose margin moves with the placement (they still meet
-their constraint): `export EHLS_MARGIN_WAIVE='usbphy_pclk,usbphy_clk60'`. The SoC uses about 3%
-more of the FPGA (CLS 85%).
+their constraint): `export EHLS_MARGIN_WAIVE='usbphy_pclk,usbphy_clk60'`. The soft PHY takes about
+1,000 more LUTs; the SoC fills the FPGA's CLS to 97%.
 
 ## License
 
