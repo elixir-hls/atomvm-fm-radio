@@ -171,8 +171,16 @@ config :elixir_hls,
 ```
 
 and in hls.env the soft PHY's clocks, whose margin moves with the placement (they still meet
-their constraint): `export EHLS_MARGIN_WAIVE='usbphy_pclk,usbphy_clk60'`. The soft PHY takes about
-1,000 more LUTs; the SoC fills the FPGA's CLS to 89% (86% with the USB3300).
+their constraint), and the placement this build needs (it does not place with config.exs' place 2,
+which suits the USB3300 build):
+
+```sh
+export EHLS_MARGIN_WAIVE='usbphy_pclk,usbphy_clk60'
+export GW_PLACE=3
+```
+
+The system clock then keeps 26.8% of margin. The soft PHY takes about 900 more LUTs; the SoC fills
+the FPGA's CLS to 88% (86% with the USB3300).
 
 ## License
 
