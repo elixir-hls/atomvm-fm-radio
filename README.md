@@ -5,12 +5,12 @@ English | [日本語](README.ja.md)
 A stereo FM radio on AtomVM (Sipeed Tang Primer 25K) whose whole demodulator is written in
 Elixir and runs in the FPGA: the RTL-SDR's IQ goes from the USB host through the demodulator to
 the I2S amplifiers without passing through the CPU, while Elixir on the CPU runs the touch
-screen panel. Built with [atomvm-tang25k-hls](https://github.com/elixir-hls/atomvm-tang25k-hls) (with [elixir-hls](https://github.com/elixir-hls/elixir-hls))
+screen panel. Built with [ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv) (with [elixir-hls](https://github.com/elixir-hls/elixir-hls))
 and the part packages (mix.exs, config/config.exs)
-[atomvm-tang25k-usb-host](https://github.com/elixir-hls/atomvm-tang25k-usb-host),
-[atomvm-tang25k-rtlsdr](https://github.com/elixir-hls/atomvm-tang25k-rtlsdr),
-[atomvm-tang25k-i2s](https://github.com/elixir-hls/atomvm-tang25k-i2s) and
-[atomvm-tang25k-rpi-display-3.5inch](https://github.com/elixir-hls/atomvm-tang25k-rpi-display-3.5inch).
+[ehls_usb_host](https://github.com/elixir-hls/ehls_usb_host),
+[ehls_rtlsdr](https://github.com/elixir-hls/ehls_rtlsdr),
+[ehls_i2s](https://github.com/elixir-hls/ehls_i2s) and
+[ehls_ili9486](https://github.com/elixir-hls/ehls_ili9486).
 
 ![The radio: RTL-SDR, USB hub, Tang Primer 25K Dock, USB3300 ULPI board, two I2S amplifiers and the 3.5inch display](docs/images/fm_radio.jpg)
 
@@ -20,7 +20,7 @@ the USB host's PHY, two MAX98357A I2S amplifiers (one per channel) on PMOD J5 an
 
 ```elixir
 use EHLS,
-  blocks: [EHLS.USBHost, {EHLS.I2S, pins: [lrclk: "j5:2", bclk: "j5:6", dout: "j5:7"]}, EHLS.RPiDisplay35],
+  blocks: [EHLS.USBHost, {EHLS.I2S, pins: [lrclk: "j5:2", bclk: "j5:6", dout: "j5:7"]}, EHLS.ILI9486],
   peripherals: [:lcd]
 
 # the demodulator in four stream functions (lib/fm_radio.ex), joined with |>
@@ -110,7 +110,7 @@ What has to be installed first (the README of atomvm-tang25k and of elixir-hls t
 - A Zephyr v4.4.2 workspace (`ZEPHYR_WORKSPACE`, default `~/zephyrproject`) and Zephyr SDK 1.0.1
 - openFPGALoader 1.1.1 or later, and `ftdi_sio` for the board's UART
 
-Everything else comes with Mix: `mix deps.get` puts the target (atomvm-tang25k-hls), elixir-hls,
+Everything else comes with Mix: `mix deps.get` puts the target (ehls_tang25k_riscv), elixir-hls,
 atomvm-tang25k and the four block packages into deps/ from Hex, at the versions of mix.lock.
 
 ```sh
@@ -135,7 +135,7 @@ in the environment; `mix ehls.doctor` lists them. `mix ehls.build` builds only w
 (`--dry-run`: what would run).
 
 The packages can also be worked on in place: point a dependency in mix.exs at a directory
-instead of its Hex package (`path: "../atomvm-tang25k-hls", override: true`), and the
+instead of its Hex package (`path: "../ehls_tang25k_riscv", override: true`), and the
 dependencies it brings (elixir-hls, ...) the same way if those are to come from directories
 too.
 
@@ -156,7 +156,7 @@ USB 2.0 hub. The PHY's RESET is left unconnected.
 
 ### On the soft USB PHY (no USB3300)
 
-The same source runs with the USB host on atomvm-tang25k-usb-host's soft PHY: its PMOD board on
+The same source runs with the USB host on ehls_usb_host's soft PHY: its PMOD board on
 J4 (the RTL-SDR on it), the amplifiers on one row of J5 (J5-9 LRCLK, J5-7 BCLK, J5-5 DIN), the
 display on J6. The wiring comes from the config, e.g. config/local.exs:
 
@@ -186,6 +186,6 @@ the FPGA's CLS to 88% (86% with the USB3300).
 
 The source in this repository is Apache-2.0 (see [LICENSE](LICENSE)).
 
-It depends on [`atomvm_tang25k_rtlsdr`](https://hex.pm/packages/atomvm_tang25k_rtlsdr),
+It depends on [`ehls_rtlsdr`](https://hex.pm/packages/ehls_rtlsdr),
 a port of librtlsdr, which is GPL-2.0-or-later. A built application (the AVM, or a flash
 image with it) contains that package, so it goes out under the GPL-2.0-or-later as a whole.

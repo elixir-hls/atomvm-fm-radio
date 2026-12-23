@@ -1,10 +1,10 @@
-# Sourced by the reference tests (test/ref/*.sh): the application (APP), atomvm-tang25k-hls
-# (PLATFORM, from ATOMVM_TANG25K_HLS or next to the application; its env.sh finds elixir-hls),
+# Sourced by the reference tests (test/ref/*.sh): the application (APP), ehls_tang25k_riscv
+# (PLATFORM, from EHLS_TANG25K_RISCV or next to the application; its env.sh finds elixir-hls),
 # the reference RTL (RTL: the Verilog of usb-rtl-sdr-tang25k the Elixir functions are
 # compared with) and beams <dir> <file.ex>...: the block packages (hls.env) and the given
 # files compiled for the host against elixir-hls.
 APP=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-PLATFORM=$(cd "${ATOMVM_TANG25K_HLS:-$APP/../atomvm-tang25k-hls}" && pwd)
+PLATFORM=$(cd "${EHLS_TANG25K_RISCV:-$APP/../ehls_tang25k_riscv}" && pwd)
 RTL=$APP/test/ref/rtl
 beams() {
     local dir=$1; shift

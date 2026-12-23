@@ -1,7 +1,7 @@
 import Config
 
-# the board, the Sipeed Tang Primer 25K (atomvm-tang25k-hls); FMRadio.start/0 runs on it (FMDemo: the scripted run)
-config :elixir_hls, target: :tang25k, start: FMRadio
+# the board, the Sipeed Tang Primer 25K (ehls_tang25k_riscv); FMRadio.start/0 runs on it (FMDemo: the scripted run)
+config :elixir_hls, target: :tang25k_riscv, start: FMRadio
 
 # the placement and routing that leave both builds a margin (sweep_soc.sh): the USB3300 one 18.6% (the ULPI clock), the
 # soft PHY one 8.0% (the system clock); with fuller packages (CLS 97%) the soft PHY build did not route with place 1,

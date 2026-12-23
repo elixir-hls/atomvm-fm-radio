@@ -15,12 +15,12 @@ defmodule AtomVMFMRadio.MixProject do
   defp deps do
     [
       # the target, the Tang Primer 25K: it brings elixir-hls and atomvm-tang25k
-      {:atomvm_tang25k_hls, "~> 0.3"},
+      {:ehls_tang25k_riscv, "~> 0.4"},
       # the block packages (each a block of the SoC; config :elixir_hls, blocks: picks among them); the RTL-SDR brings
       # the USB host
-      {:atomvm_tang25k_rtlsdr, "~> 0.1"},
-      {:atomvm_tang25k_i2s, "~> 0.1"},
-      {:atomvm_tang25k_rpi_display_35inch, "~> 0.1"}
+      {:ehls_rtlsdr, "~> 0.2"},
+      {:ehls_i2s, "~> 0.2"},
+      {:ehls_ili9486, "~> 0.2"}
     ]
   end
 end

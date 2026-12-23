@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- On the renamed packages: `ehls_tang25k_riscv`, `ehls_usb_host`, `ehls_rtlsdr`, `ehls_i2s`, `ehls_ili9486`.
+
 ## 0.2.0 (2026-12-21)
 
 On elixir_hls 0.3.0, atomvm_tang25k_hls 0.3.0 and atomvm_tang25k_usb_host 0.4.0, all from Hex.

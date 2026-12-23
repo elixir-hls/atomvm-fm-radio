@@ -7,12 +7,12 @@ AtomVM の上で動く、FM ステレオ放送の受信機です（Sipeed Tang P
 から復調器を通って、I2S のアンプまで、CPU を通らずに流れます。その間、CPU の上では、
 Elixir のプログラムがタッチパネルの画面を動かします。
 
-[atomvm-tang25k-hls](https://github.com/elixir-hls/atomvm-tang25k-hls)（[elixir-hls](https://github.com/elixir-hls/elixir-hls) を使う）と、
+[ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv)（[elixir-hls](https://github.com/elixir-hls/elixir-hls) を使う）と、
 次の部品のパッケージで作っています（mix.exs、config/config.exs）。
-[atomvm-tang25k-usb-host](https://github.com/elixir-hls/atomvm-tang25k-usb-host)、
-[atomvm-tang25k-rtlsdr](https://github.com/elixir-hls/atomvm-tang25k-rtlsdr)、
-[atomvm-tang25k-i2s](https://github.com/elixir-hls/atomvm-tang25k-i2s)、
-[atomvm-tang25k-rpi-display-3.5inch](https://github.com/elixir-hls/atomvm-tang25k-rpi-display-3.5inch)。
+[ehls_usb_host](https://github.com/elixir-hls/ehls_usb_host)、
+[ehls_rtlsdr](https://github.com/elixir-hls/ehls_rtlsdr)、
+[ehls_i2s](https://github.com/elixir-hls/ehls_i2s)、
+[ehls_ili9486](https://github.com/elixir-hls/ehls_ili9486)。
 
 ![受信機: RTL-SDR、USB ハブ、Tang Primer 25K の Dock、USB3300（ULPI）のボード、2 つの I2S アンプ、3.5 インチの液晶](docs/images/fm_radio.jpg)
 
@@ -21,7 +21,7 @@ Elixir のプログラムがタッチパネルの画面を動かします。
 ずつ）つながり、手前にタッチパネル付きの 3.5 インチの液晶があります。
 
 ```elixir
-use EHLS, blocks: [EHLS.USBHost, EHLS.I2S, EHLS.RPiDisplay35], peripherals: [:lcd]
+use EHLS, blocks: [EHLS.USBHost, EHLS.I2S, EHLS.ILI9486], peripherals: [:lcd]
 
 # 復調器を 4 つのストリーム関数に分けて（lib/fm_radio.ex）、|> でつなぐ
 defhls channel(iq :: stream(u16)) :: stream(u16) do                   # チャネルフィルタ
@@ -110,7 +110,7 @@ RTLSDR.tune(80_000_000)             # 別の局に切り替える
 - Zephyr v4.4.2 の作業場所（`ZEPHYR_WORKSPACE`。既定は `~/zephyrproject`）と Zephyr SDK 1.0.1
 - openFPGALoader 1.1.1 以降と、ボードの UART のための `ftdi_sio`
 
-それ以外は Mix がそろえます。`mix deps.get` で、ターゲット（atomvm-tang25k-hls）、elixir-hls、
+それ以外は Mix がそろえます。`mix deps.get` で、ターゲット（ehls_tang25k_riscv）、elixir-hls、
 atomvm-tang25k、4 つの部品のパッケージが、mix.lock に記録された版で Hex から deps/ に入ります。
 
 ```sh
@@ -134,7 +134,7 @@ mix ehls.flash --standalone                           # 単独で起動: 電源�
 `mix ehls.build` は変わったところだけをビルドします（`--dry-run` で、何が動くかを表示）。
 
 部品のパッケージを手元で直しながら使うときは、mix.exs の依存先を、Hex のパッケージの代わりに、
-手元のディレクトリに向けます（`path: "../atomvm-tang25k-hls", override: true`）。依存先の
+手元のディレクトリに向けます（`path: "../ehls_tang25k_riscv", override: true`）。依存先の
 依存先（elixir-hls など）も手元のものを使うなら、それも同じように書きます。
 
 ## 試験
@@ -155,6 +155,6 @@ USB 2.0 のハブを 1 段はさんでも動きます。PHY の RESET はつな�
 
 このリポジトリのソースは Apache-2.0 です（[LICENSE](LICENSE) を参照）。
 
-依存している [`atomvm_tang25k_rtlsdr`](https://hex.pm/packages/atomvm_tang25k_rtlsdr) は
+依存している [`ehls_rtlsdr`](https://hex.pm/packages/ehls_rtlsdr) は
 librtlsdr の移植で、GPL-2.0-or-later です。ビルドしたアプリ（AVM や、それを含むフラッシュの
 イメージ）にはこのパッケージが入るので、配るときは全体を GPL-2.0-or-later として扱ってください。
