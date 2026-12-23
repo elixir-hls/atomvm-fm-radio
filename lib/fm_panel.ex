@@ -205,13 +205,13 @@ defmodule FMPanel do
     end
   end
 
-  # The IQ stream stopped (the bulk IN packet count stood still for a second): log it with
+  # The IQ stream stopped (the count of USB transfers stood still for a second): log it with
   # the USB host's state and open the RTL-SDR again at the same frequency (bus reset, PHY
   # reset if it does not answer, enumeration, tuner init; ~1 s), as usb-rtl-sdr-tang25k
   # did after 0.5 s without IQ. (It happened every minute or so while the PHY's RESET wire
   # touched the I2S data line.)
   defp watchdog(st) do
-    {pkts, naks, errs} = RTLSDR.stats()
+    %{transfers: pkts, errors: errs} = RTLSDR.stats()
 
     if errs != st.errs and st.errs != nil,
       do: IO.puts("panel: USB errors +#{errs - st.errs} (#{errs})")
@@ -220,11 +220,7 @@ defmodule FMPanel do
     if pkts != st.pkts do
       %{st | pkts: pkts}
     else
-      # still NAKing (the device has no data) or no IN tokens at all (the host side)?
-      :timer.sleep(100)
-      {_, naks2, _} = RTLSDR.stats()
-      IO.puts("panel: IQ stopped at #{mhz(st.freq)} MHz (packets #{pkts}, errors #{errs}, " <>
-                "NAKs +#{naks2 - naks} in 100 ms): open again")
+      IO.puts("panel: IQ stopped at #{mhz(st.freq)} MHz (transfers #{pkts}, errors #{errs}): open again")
       IO.puts("panel:   usb debug #{inspect(RTLSDR.debug())} then #{inspect(RTLSDR.debug())}")
       RTLSDR.stop()
       FMRadio.radio(:stop)

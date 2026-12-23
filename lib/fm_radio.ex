@@ -4,10 +4,8 @@ defmodule FMRadio do
   demodulator to the I2S amplifiers inside the FPGA; Elixir sets the RTL-SDR up, starts /
   stops the instance `radio` and controls it while it runs (tuning, volume, level).
   """
-  # I2S on J5's free pins beside the USB3300 (J4 / J5); on the soft USB PHY the config moves the blocks (README)
-  use EHLS,
-    blocks: [EHLS.USBHost, {EHLS.I2S, pins: [lrclk: "j5:2", bclk: "j5:6", dout: "j5:7"]}, EHLS.ILI9486],
-    peripherals: [:lcd]
+  # the USB host, the amplifiers' and the display's pins: the board's (config/tang25k_riscv.exs, config/kr260.exs)
+  use EHLS, blocks: :config, peripherals: [:lcd]
 
   # Saturation, to 16 bits and to the 8 bits of offset binary
   defhls sat16(v :: s32) :: s16 do
@@ -256,7 +254,8 @@ defmodule FMRadio do
 
   defp play_at(freq) do
     IO.puts("fm: open RTL-SDR at #{mhz(freq)} MHz: #{inspect(open(freq, 3))}")
-    :ok = RTLSDR.start()
+    # (one that failed: the panel's watchdog opens it again)
+    IO.puts("fm: IQ into the FPGA: #{inspect(RTLSDR.start())}")
   end
 
   @doc """
@@ -277,8 +276,8 @@ defmodule FMRadio do
     ]
 
     play(0, 32, steps)
-    {pkts, naks, errs} = RTLSDR.stats()
-    IO.puts("fm: bulk packets #{pkts}, naks #{naks}, errors #{errs}")
+    %{transfers: n, errors: errs} = RTLSDR.stats()
+    IO.puts("fm: USB transfers #{n}, errors #{errs}")
     RTLSDR.stop()
     radio(:stop)
     :ok
