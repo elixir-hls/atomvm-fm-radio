@@ -1,6 +1,7 @@
 /_build/
 /deps/
 /build/
+/priv/ehls/
 /config/local.exs
 erl_crash.dump
 __pycache__/
