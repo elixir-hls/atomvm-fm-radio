@@ -5,19 +5,13 @@ defmodule FMRadio.Application do
   """
   use Application
 
-  # (Mix is not on the board)
-  @target Mix.target()
-
   @impl true
-  def start(_type, _args),
-    do: Supervisor.start_link(children(@target), strategy: :rest_for_one, max_restarts: 10, max_seconds: 60, name: FMRadio.Supervisor)
-
-  defp children(:kr260) do
-    [
+  def start(_type, _args) do
+    children = [
       {EHLS.Nerves.FPGA, otp_app: :atomvm_fm_radio},
       Supervisor.child_spec({Task, &FMRadio.start/0}, restart: :permanent)
     ]
-  end
 
-  defp children(_), do: []
+    Supervisor.start_link(children, strategy: :rest_for_one, max_restarts: 10, max_seconds: 60, name: FMRadio.Supervisor)
+  end
 end

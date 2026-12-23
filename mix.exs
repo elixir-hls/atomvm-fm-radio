@@ -9,9 +9,10 @@ defmodule AtomVMFMRadio.MixProject do
     [app: @app, version: @version, elixir: "~> 1.18", deps: deps()] ++ project(Mix.target())
   end
 
-  # Nerves: hw_kernels.erl from mix ehls.build, a release as firmware
+  # Nerves: FMRadio.Application (nerves/), hw_kernels.erl from mix ehls.build, a release as firmware
   defp project(:kr260) do
     [
+      elixirc_paths: ["lib", "nerves"],
       erlc_paths: ["build/gen"],
       archives: [nerves_bootstrap: "~> 1.17"],
       start_permanent: Mix.env() == :prod,
