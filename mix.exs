@@ -34,7 +34,7 @@ defmodule AtomVMFMRadio.MixProject do
   defp application(:kr260), do: [extra_applications: [:logger, :runtime_tools], mod: {FMRadio.Application, []}]
   defp application(_), do: []
 
-  def cli, do: [default_target: :tang25k_riscv, preferred_targets: [test: :host]]
+  def cli, do: [default_target: :tang25k_riscv]
 
   # a working copy of a package: its variable (EHLS_I2S=/path); else the package of Hex
   defp ehls(name, version, opts \\ []) do

@@ -1,20 +1,18 @@
-# Sourced by the reference tests (test/ref/*.sh): the application (APP), ehls_tang25k_riscv
-# (PLATFORM, from EHLS_TANG25K_RISCV or next to the application; its env.sh finds elixir-hls),
-# the reference RTL (RTL: the Verilog of usb-rtl-sdr-tang25k the Elixir functions are
-# compared with) and beams <dir> <file.ex>...: the block packages (hls.env) and the given
-# files compiled for the host against elixir-hls.
+# Sourced by the reference tests (test/ref/*.sh): the application (APP), the reference RTL (RTL:
+# the Verilog of usb-rtl-sdr-tang25k the Elixir functions are compared with) and
+# beams <dir> <file.ex>...: the application as Mix builds it (its board's configuration names the
+# blocks), and those of the files that are not in lib/.
 APP=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-PLATFORM=$(cd "${EHLS_TANG25K_RISCV:-$APP/../ehls_tang25k_riscv}" && pwd)
 RTL=$APP/test/ref/rtl
 beams() {
-    local dir=$1; shift
+    local dir=$1 log f; shift
     (
-        cd "$APP" && source "$PLATFORM/scripts/env.sh" && hls_ebin
-        local pkg_ex=() d f
-        for d in "${PKG_DIRS[@]+"${PKG_DIRS[@]}"}"; do     # (built-in blocks: in elixir-hls)
-            for f in "$d"/lib/*.ex; do [ -e "$f" ] && pkg_ex+=("$f"); done
+        cd "$APP"
+        log=$dir/../compile.log
+        mix compile > "$log" 2>&1 || { cat "$log"; exit 1; }
+        cp "_build/${MIX_TARGET:-tang25k_riscv}_${MIX_ENV:-dev}"/lib/*/ebin/*.beam "$dir/"
+        for f in "$@"; do
+            case "$f" in "$APP"/lib/*) ;; *) elixirc -pa "$dir" -o "$dir" "$f" > "$log" 2>&1 || { cat "$log"; exit 1; } ;; esac
         done
-        elixirc -pa "$EHLS_EBIN" -o "$dir" "${pkg_ex[@]+"${pkg_ex[@]}"}" "$@" > /dev/null 2>&1
-        cp "$EHLS_EBIN"/*.beam "$dir/"
     )
 }

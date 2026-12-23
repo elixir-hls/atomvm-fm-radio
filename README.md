@@ -5,7 +5,8 @@ English | [日本語](README.ja.md)
 A stereo FM radio on AtomVM (Sipeed Tang Primer 25K) whose whole demodulator is written in
 Elixir and runs in the FPGA: the RTL-SDR's IQ goes from the USB host through the demodulator to
 the I2S amplifiers without passing through the CPU, while Elixir on the CPU runs the touch
-screen panel. Built with [ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv) (with [elixir-hls](https://github.com/elixir-hls/elixir-hls))
+screen panel. The same application also runs on the AMD KR260 with Nerves
+([On the KR260](#on-the-kr260)); the rest of this page is about the Tang. Built with [ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv) (with [elixir-hls](https://github.com/elixir-hls/elixir-hls))
 and the part packages (mix.exs, config/config.exs)
 [ehls_usb_host](https://github.com/elixir-hls/ehls_usb_host),
 [ehls_rtlsdr](https://github.com/elixir-hls/ehls_rtlsdr),
@@ -20,7 +21,7 @@ the USB host's PHY, two MAX98357A I2S amplifiers (one per channel) on PMOD J5 an
 
 ```elixir
 use EHLS,
-  blocks: [EHLS.USBHost, {EHLS.I2S, pins: [lrclk: "j5:2", bclk: "j5:6", dout: "j5:7"]}, EHLS.ILI9486],
+  blocks: :config,   # the board's: config/tang25k_riscv.exs, config/kr260.exs
   peripherals: [:lcd]
 
 # the demodulator in four stream functions (lib/fm_radio.ex), joined with |>
@@ -171,7 +172,7 @@ config :elixir_hls,
 ```
 
 and in hls.env the soft PHY's clocks, whose margin moves with the placement (they still meet
-their constraint), and the placement this build needs (it does not place with config.exs' place 2,
+their constraint), and the placement this build needs (it does not place with the configuration's place 2,
 which suits the USB3300 build):
 
 ```sh
@@ -179,8 +180,28 @@ export EHLS_MARGIN_WAIVE='usbphy_pclk,usbphy_clk60'
 export GW_PLACE=3
 ```
 
-The system clock then keeps 26.8% of margin. The soft PHY takes about 900 more LUTs; the SoC fills
-the FPGA's CLS to 88% (86% with the USB3300).
+The system clock then keeps 26% of margin. The soft PHY takes about 1000 more LUTs; the SoC fills
+the FPGA's CLS to 90% (87% with the USB3300).
+
+### On the KR260
+
+`MIX_TARGET=kr260` builds the same application for the AMD KR260 with Nerves: the demodulator and
+the panel are the same source, the board's parts and pins are in config/kr260.exs.
+
+| Part | Where |
+|---|---|
+| RTL-SDR | a USB port of the board (its own USB controller; the IQ goes straight into the FPGA) |
+| Display | the Raspberry Pi header J21, plugged in directly, pin 1 to pin 1, with the power off |
+| I2S amplifiers | PMOD1: 3 LRCLK, 5 BCLK, 7 DIN, 9 GND, 11 3.3 V |
+
+```sh
+export MIX_TARGET=kr260
+mix deps.get
+mix ehls.build                       # the circuits, the bitstream (Vivado)
+mix firmware && mix upload nerves.local
+```
+
+The radio starts by itself once the board is up (nerves/application.ex). It takes 5% of the FPGA's LUTs.
 
 ## License
 

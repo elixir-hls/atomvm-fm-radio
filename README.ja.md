@@ -21,7 +21,7 @@ Elixir のプログラムがタッチパネルの画面を動かします。
 ずつ）つながり、手前にタッチパネル付きの 3.5 インチの液晶があります。
 
 ```elixir
-use EHLS, blocks: [EHLS.USBHost, EHLS.I2S, EHLS.ILI9486], peripherals: [:lcd]
+use EHLS, blocks: :config, peripherals: [:lcd]   # ブロックとピンはボードごとの設定（config/tang25k_riscv.exs、config/kr260.exs）
 
 # 復調器を 4 つのストリーム関数に分けて（lib/fm_radio.ex）、|> でつなぐ
 defhls channel(iq :: stream(u16)) :: stream(u16) do                   # チャネルフィルタ
@@ -150,6 +150,26 @@ Tang Primer 25K の Dock に、USB3300 の ULPI の PHY（PMOD J4 / J5）、そ�
 MAX98357A の I2S アンプ（J5）、3.5 インチの RPi Display（J6）をつなぎます。ピンは、各パッケージの
 既定のものです（それぞれの README を見てください）。RTL-SDR は、USB3300 に直接つないでも、
 USB 2.0 のハブを 1 段はさんでも動きます。PHY の RESET はつなぎません。
+
+### KR260 で動かす
+
+同じアプリが、Nerves を使って AMD KR260 でも動きます。復調器とパネルのソースは共通で、ボードごとの部品とピンは
+config/kr260.exs にあります。
+
+| 部品 | つなぐ場所 |
+|---|---|
+| RTL-SDR | ボードの USB ポート（IQ は CPU を通らずに FPGA に入る） |
+| 液晶 | Raspberry Pi 用のヘッダー J21 に直接挿す（1 番ピンどうしを合わせ、電源を切って） |
+| I2S アンプ | PMOD1: 3 LRCLK、5 BCLK、7 DIN、9 GND、11 3.3 V |
+
+```sh
+export MIX_TARGET=kr260
+mix deps.get
+mix ehls.build                       # 回路とビットストリーム（Vivado）
+mix firmware && mix upload nerves.local
+```
+
+ボードが起動すると、受信も自動で始まります（nerves/application.ex）。使うのは FPGA の LUT の 5% です。
 
 ## ライセンス
 

@@ -1,6 +1,6 @@
 import Config
 
-# the instances in the FPGA on the host too (mix test): the radio's source and sink, usb_bulk_in and i2s_out, are
+# the instances in the FPGA on the host too (test/ref): the radio's source and sink, usb_bulk_in and i2s_out, are
 # blocks of the SoC and have no CPU version
 config :elixir_hls, placement: :fpga
 
