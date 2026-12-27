@@ -167,6 +167,8 @@ config/kr260.exs にあります。
 | 液晶 | Raspberry Pi 用のヘッダー J21 に直接挿す（1 番ピンどうしを合わせ、電源を切って） |
 | I2S アンプ | PMOD1: 3 LRCLK、5 BCLK、7 DIN、9 GND、11 3.3 V |
 
+`ehls_kr260` と `ehls_nerves` はまだ Hex にないので、作業コピーを `EHLS_KR260=/path EHLS_NERVES=/path` で指定します。
+
 ```sh
 export MIX_TARGET=kr260
 mix deps.get

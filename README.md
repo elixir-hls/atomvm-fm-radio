@@ -199,6 +199,8 @@ the panel are the same source, the board's parts and pins are in config/kr260.ex
 | Display | the Raspberry Pi header J21, plugged in directly, pin 1 to pin 1, with the power off |
 | I2S amplifiers | PMOD1: 3 LRCLK, 5 BCLK, 7 DIN, 9 GND, 11 3.3 V |
 
+`ehls_kr260` and `ehls_nerves` are not on Hex yet: give working copies of them, `EHLS_KR260=/path EHLS_NERVES=/path`.
+
 ```sh
 export MIX_TARGET=kr260
 mix deps.get

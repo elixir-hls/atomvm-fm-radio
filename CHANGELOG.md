@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (unreleased)
 
 - On the renamed packages: `ehls_tang25k_riscv`, `ehls_usb_host`, `ehls_rtlsdr`, `ehls_i2s`, `ehls_ili9486`.
 - One application for two boards: the Tang Primer 25K (`MIX_TARGET=tang25k_riscv`, the default) and
-  the AMD KR260 with Nerves (`MIX_TARGET=kr260`), the blocks and pins in config/<target>.exs.
+  the AMD KR260 with Nerves (`MIX_TARGET=kr260`), the blocks and pins in config/<target>.exs. The KR260 needs `ehls_kr260` and `ehls_nerves`, which are not on Hex yet.
 - The functions of circuits are `def` with a `@spec` (elixir-hls has no `defhls` any more); the circuits are as before.
 
 ## 0.2.0 (2026-12-21)

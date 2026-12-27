@@ -2,7 +2,7 @@ defmodule AtomVMFMRadio.MixProject do
   use Mix.Project
 
   @app :atomvm_fm_radio
-  @version "0.2.0"
+  @version "0.3.0"
 
   # one application, two boards: MIX_TARGET=tang25k_riscv (the default), MIX_TARGET=kr260
   def project do
@@ -45,33 +45,33 @@ defmodule AtomVMFMRadio.MixProject do
   end
 
   defp deps do
+    # the parts of both (config :elixir_hls, block_options: has the pins)
+    [ehls(:ehls_rtlsdr, "~> 0.2"), ehls(:ehls_i2s, "~> 0.2"), ehls(:ehls_ili9486, "~> 0.2")] ++ deps(Mix.target())
+  end
+
+  # the AMD KR260, Nerves: the target (it brings elixir-hls and its runtime), the system. Named for this board alone, not
+  # with `targets:`, as mix deps.get fetches what every target has, and ehls_kr260 and ehls_nerves are not on Hex yet
+  defp deps(:kr260) do
     [
-      # the parts of both (config :elixir_hls, block_options: has the pins)
-      ehls(:ehls_rtlsdr, "~> 0.2"),
-      ehls(:ehls_i2s, "~> 0.2"),
-      ehls(:ehls_ili9486, "~> 0.2"),
-
-      # the Sipeed Tang Primer 25K, AtomVM: the target (it brings elixir-hls and atomvm-tang25k), the USB host in the FPGA
-      ehls(:ehls_tang25k_riscv, "~> 0.4", targets: :tang25k_riscv),
-      ehls(:ehls_usb_host, "~> 0.5", targets: :tang25k_riscv),
-
-      # the AMD KR260, Nerves: the target (it brings elixir-hls and its runtime), the system
-      ehls(:ehls_kr260, "~> 0.1", targets: :kr260),
-      ehls(:ehls_nerves, "~> 0.1", targets: :kr260),
-      {:nerves, "~> 1.13", runtime: false, targets: :kr260},
-      {:nerves_runtime, "~> 0.13.12", targets: :kr260},
-      {:nerves_pack, "~> 0.7.1", targets: :kr260},
-      {:shoehorn, "~> 0.9.1", targets: :kr260},
-      {:logger_backends, "~> 1.0", targets: :kr260},
-      {:ring_logger, "~> 0.11.0", targets: :kr260},
-      {:toolshed, "~> 0.5.0", targets: :kr260},
+      ehls(:ehls_kr260, "~> 0.1"),
+      ehls(:ehls_nerves, "~> 0.1"),
+      {:nerves, "~> 1.13", runtime: false},
+      {:nerves_runtime, "~> 0.13.12"},
+      {:nerves_pack, "~> 0.7.1"},
+      {:shoehorn, "~> 0.9.1"},
+      {:logger_backends, "~> 1.0"},
+      {:ring_logger, "~> 0.11.0"},
+      {:toolshed, "~> 0.5.0"},
       nerves_system()
     ]
   end
 
+  # the Sipeed Tang Primer 25K, AtomVM: the target (it brings elixir-hls and atomvm-tang25k), the USB host in the FPGA
+  defp deps(_), do: [ehls(:ehls_tang25k_riscv, "~> 0.4"), ehls(:ehls_usb_host, "~> 0.5")]
+
   # NERVES_SYSTEM_KR260: a working copy
   defp nerves_system do
-    opts = [runtime: false, targets: :kr260, nerves: [compile: true]]
+    opts = [runtime: false, nerves: [compile: true]]
 
     case System.get_env("NERVES_SYSTEM_KR260") do
       nil -> {:nerves_system_kr260, [git: "https://github.com/elixir-hls/nerves_system_kr260.git", branch: "usb-sideband"] ++ opts}
