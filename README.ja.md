@@ -22,21 +22,26 @@ Elixir のプログラムがタッチパネルの画面を動かします。
 
 ```elixir
 use EHLS, blocks: :config, peripherals: [:lcd]   # ブロックとピンはボードごとの設定（config/tang25k_riscv.exs、config/kr260.exs）
+import EHLS.Stream
 
 # 復調器を 4 つのストリーム関数に分けて（lib/fm_radio.ex）、|> でつなぐ
-defhls channel(iq :: stream(u16)) :: stream(u16) do                   # チャネルフィルタ
+@spec channel(stream(u16)) :: stream(u16)                             # チャネルフィルタ
+def channel(iq) do
   iq |> chunk_every(31, 1, :discard) |> map(&chan_tap/1)
 end
 
-defhls discriminator(iq :: stream(u16)) :: stream(s16) do             # CORDIC で位相を求め、その差分で FM を復調
+@spec discriminator(stream(u16)) :: stream(s16)                       # CORDIC で位相を求め、その差分で FM を復調
+def discriminator(iq) do
   iq |> map(&phase/1) |> transform(0, &phase_step/2)
 end
 
-defhls mpx(d :: stream(s16)) :: stream(s18) do                        # FIR で 1/4 に間引く: 240 kS/s の MPX
+@spec mpx(stream(s16)) :: stream(s18)                                 # FIR で 1/4 に間引く: 240 kS/s の MPX
+def mpx(d) do
   d |> chunk_every(32, 4, :discard) |> map(&mpx_tap/1)
 end
 
-defhls stereo(x :: stream(s18), blend :: u9) :: stream(u32) do        # blend: 0 でモノラル、256 でステレオ
+@spec stereo(stream(s18), u9) :: stream(u32)                          # blend: 0 でモノラル、256 でステレオ
+def stereo(x, blend) do
   x
   |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2, name: :pilot)  # 19 kHz のパイロットの PLL、L-R の取り出し、パイロットの測定
   |> chunk_every(225, 5, :discard) |> map(&stereo_tap/1)              # FIR で 1/5 に間引く: 48 kHz の {L+R, L-R}

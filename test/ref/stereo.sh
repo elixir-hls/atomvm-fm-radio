@@ -40,7 +40,7 @@ elixir -pa "$W/beams" -e '
   alias EHLS.Stream, as: S
   pl = S.transform(xs, {0, 0, 0, 0, 0, 0, 0, 0}, &FMRadio.pilot_pll/2)
   rest = fn s -> s |> S.chunk_every(225, 5, :discard) |> S.map(&FMRadio.stereo_tap/1) |> S.transform({0, 0, 0}, &FMRadio.stereo_out(&1, &2, 256)) |> Enum.to_list() end
-  unless FMRadio.stereo(xs, 256) == rest.(pl), do: (IO.puts("stereo: FMRadio.stereo is not its functions joined"); System.halt(1))
+  unless Enum.to_list(FMRadio.stereo(xs, 256)) == rest.(pl), do: (IO.puts("stereo: FMRadio.stereo is not its functions joined"); System.halt(1))
   ys = rest.(Stream.concat(List.duplicate({0, 0}, 220), pl))
   File.write!(Path.join(dir, "elixir.txt"), Enum.map(ys, &(String.pad_leading(Integer.to_string(&1, 16), 8, "0") <> "\n")))
 ' "$N" "$W"

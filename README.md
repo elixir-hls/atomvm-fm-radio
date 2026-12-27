@@ -23,21 +23,26 @@ the USB host's PHY, two MAX98357A I2S amplifiers (one per channel) on PMOD J5 an
 use EHLS,
   blocks: :config,   # the board's: config/tang25k_riscv.exs, config/kr260.exs
   peripherals: [:lcd]
+import EHLS.Stream
 
 # the demodulator in four stream functions (lib/fm_radio.ex), joined with |>
-defhls channel(iq :: stream(u16)) :: stream(u16) do                   # channel filter
+@spec channel(stream(u16)) :: stream(u16)                             # channel filter
+def channel(iq) do
   iq |> chunk_every(31, 1, :discard) |> map(&chan_tap/1)
 end
 
-defhls discriminator(iq :: stream(u16)) :: stream(s16) do             # CORDIC phase, its difference: FM
+@spec discriminator(stream(u16)) :: stream(s16)                       # CORDIC phase, its difference: FM
+def discriminator(iq) do
   iq |> map(&phase/1) |> transform(0, &phase_step/2)
 end
 
-defhls mpx(d :: stream(s16)) :: stream(s18) do                        # FIR /4: MPX at 240 kS/s
+@spec mpx(stream(s16)) :: stream(s18)                                 # FIR /4: MPX at 240 kS/s
+def mpx(d) do
   d |> chunk_every(32, 4, :discard) |> map(&mpx_tap/1)
 end
 
-defhls stereo(x :: stream(s18), blend :: u9) :: stream(u32) do        # blend: 0 mono .. 256 stereo
+@spec stereo(stream(s18), u9) :: stream(u32)                          # blend: 0 mono .. 256 stereo
+def stereo(x, blend) do
   x
   |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2, name: :pilot)  # 19 kHz pilot PLL, L-R mixed down, pilot windows
   |> chunk_every(225, 5, :discard) |> map(&stereo_tap/1)              # FIR /5: {L+R, L-R} at 48 kHz
