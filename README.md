@@ -41,10 +41,14 @@ def mpx(d) do
   d |> chunk_every(32, 4, :discard) |> map(&mpx_tap/1)
 end
 
-@spec stereo(stream(s18), u9) :: stream(u32)                          # blend: 0 mono .. 256 stereo
-def stereo(x, blend) do
-  x
-  |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2, name: :pilot)  # 19 kHz pilot PLL, L-R mixed down, pilot windows
+@spec locked(stream(s18)) :: stream({{s18, s20}, {u8, s16, s16}})
+def locked(x) do
+  x |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2)              # 19 kHz pilot PLL: {MPX, L-R mixed down}, the pilot's last window
+end
+
+@spec stereo(stream({s18, s20}), u9) :: stream(u32)                   # blend: 0 mono .. 256 stereo
+def stereo(xm, blend) do
+  xm
   |> chunk_every(225, 5, :discard) |> map(&stereo_tap/1)              # FIR /5: {L+R, L-R} at 48 kHz
   |> transform({0, 0, 0}, &stereo_out(&1, &2, blend))                # blend, matrix, de-emphasis -> {R, L}
 end
@@ -60,15 +64,12 @@ definstance blend_hw(b), initial: 256 do
 end
 
 definstance radio do
-  usb_bulk_in()
-  |> transform({0, 0}, &iq_pair/2)                    # IQ bytes -> {I, Q} words
-  |> channel()
-  |> discriminator()
-  |> mpx()
-  |> stereo(blend_hw(:value))
-  |> transform(0, &level/2, name: :level)             # peak level (readable state)
-  |> map(&volume(&1, gain_hw(:value)))                # gain
-  |> i2s_out()
+  locked = usb_bulk_in() |> transform({0, 0}, &iq_pair/2) |> channel() |> discriminator() |> mpx() |> locked()   # IQ bytes -> frequency -> MPX -> pilot PLL
+  locked |> map(&window/1) |> hold(:pilot)                            # read by FMRadio.pilot()
+
+  frames = locked |> map(&channels/1) |> stereo(blend_hw(:value))
+  frames |> transform(0, &level/2) |> hold(:level)                    # peak level, radio(:value, :level)
+  frames |> map(&volume(&1, gain_hw(:value))) |> i2s_out()            # gain
 end
 ```
 
@@ -100,7 +101,7 @@ The radio from the console:
 ```elixir
 FMRadio.gain_hw(16)                 # volume
 FMRadio.blend_hw(0)                 # mono (256: stereo)
-FMRadio.radio(:state, :level)       # peak level
+FMRadio.radio(:value, :level)       # peak level
 FMRadio.pilot()                     # the last pilot window: {count, pilot I, pilot Q}
 RTLSDR.tune(80_000_000)             # another station
 ```

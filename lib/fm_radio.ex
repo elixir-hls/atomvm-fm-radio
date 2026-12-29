@@ -29,15 +29,15 @@ defmodule FMRadio do
     (l &&& 0xFFFF) ||| (r &&& 0xFFFF) <<< 16
   end
 
-  # The peak level of the audio (decaying by 2^-12 per sample, ~85 ms): the frames pass
-  # through, the state is the level; placed as transform(0, &level/2, name: :level),
-  # radio(:state, :level) reads it while playing
-  @spec level(u32, u16) :: {u32, u16}
+  # The peak level of the audio (decaying by 2^-12 per sample, ~85 ms), after each frame:
+  # radio(:value, :level) reads the last while playing
+  @spec level(u32, u16) :: {u16, u16}
   def level(frame, peak) do
     v = signed(frame &&& 0xFFFF, 16)
     a = if v < 0, do: -v, else: v
     decayed = peak - (peak >>> 12)
-    {frame, if(a > decayed, do: a, else: decayed)}
+    peak2 = if a > decayed, do: a, else: decayed
+    {peak2, peak2}
   end
 
   # IQ bytes (I, Q, I, Q, ...; offset binary) -> one {I[15:8], Q[7:0]} word per sample, the
@@ -125,13 +125,13 @@ defmodule FMRadio do
   # measures the pilot: over each window of 2^14 samples (68 ms) the sums of its low-passed
   # in-phase and quadrature parts, at the window's end their means (saturated to 16 bits) in
   # `pilot` {Q[31:16], I[15:0]} and the window count in `win` (bits 21:14; bits 13:0 count
-  # the samples) for FMStereo, which reads the state (named :pilot) with pilot/0. Bit-exact
+  # the samples). The last window goes out beside {x, m}, for FMStereo (pilot/0). Bit-exact
   # with stereo_pll.v (test/ref/stereo.sh) but for its integrator, held within +-2^20 here (the
   # reference test never reaches it). The sums fit 32 bits: |i_lp|, |q_lp| < 2^17.
   @sin FMCoeffs.sin()
 
   @spec pilot_pll(s18, {u32, s32, s24, s24, u32, s32, s32, u32}) ::
-          {{s18, s20}, {u32, s32, s24, s24, u32, s32, s32, u32}}
+          {{{s18, s20}, {u8, s16, s16}}, {u32, s32, s24, s24, u32, s32, s32, u32}}
   def pilot_pll(x, st) do
     {theta, integ, i_lp, q_lp, win, si, sq, pilot} = st
     a = theta >>> 22
@@ -164,8 +164,15 @@ defmodule FMRadio do
         {si2, sq2, pilot}
       end
 
-    {{x, m}, {theta2, integ2, i2, q2, win2, si3, sq3, pilot2}}
+    window = {win2 >>> 14, signed(pilot2 &&& 0xFFFF, 16), signed(pilot2 >>> 16, 16)}
+    {{{x, m}, window}, {theta2, integ2, i2, q2, win2, si3, sq3, pilot2}}
   end
+
+  # the two parts of what the PLL gives: the channels, the pilot's last window
+  @spec channels({{s18, s20}, {u8, s16, s16}}) :: {s18, s20}
+  def channels({xm, _window}), do: xm
+  @spec window({{s18, s20}, {u8, s16, s16}}) :: {u8, s16, s16}
+  def window({_xm, window}), do: window
 
   # {x, m} (240 kS/s) -> {L+R, L-R} (s22 each, 48 kHz): FIR2 (224 taps, every 5th) on both, in
   # one loop (two buffer reads and one coefficient per tap). A chunk of 225, its oldest without a
@@ -204,7 +211,7 @@ defmodule FMRadio do
     {(ol &&& 0xFFFF) ||| (orr &&& 0xFFFF) <<< 16, {dc2, yl2, yr2}}
   end
 
-  # The demodulator in four stream functions, each one compared with the reference Verilog
+  # The demodulator in stream functions, each one compared with the reference Verilog
   # (test/ref/*.sh): on the CPU they take a list and give a stream, from the initial states.
 
   # signed {I, Q} words -> the channel filter's output (offset binary)
@@ -225,12 +232,17 @@ defmodule FMRadio do
     d |> chunk_every(32, 4, :discard) |> map(&mpx_tap/1)
   end
 
-  # MPX x -> {R, L} frames at 48 kHz: the pilot PLL (its state named :pilot), FIR /5 on
-  # {L+R, L-R}, blend (0 = mono .. 256 = full stereo), matrix, de-emphasis
-  @spec stereo(stream(s18), u9) :: stream(u32)
-  def stereo(x, blend) do
-    x
-    |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2, name: :pilot)
+  # MPX x -> {{x, m}, the pilot's last window}: the pilot PLL
+  @spec locked(stream(s18)) :: stream({{s18, s20}, {u8, s16, s16}})
+  def locked(x) do
+    x |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2)
+  end
+
+  # {x, m} -> {R, L} frames at 48 kHz: FIR /5 on {L+R, L-R}, blend (0 = mono .. 256 = full
+  # stereo), matrix, de-emphasis
+  @spec stereo(stream({s18, s20}), u9) :: stream(u32)
+  def stereo(xm, blend) do
+    xm
     |> chunk_every(225, 5, :discard) |> map(&stereo_tap/1)
     |> transform({0, 0, 0}, &stereo_out(&1, &2, blend))
   end
@@ -248,15 +260,12 @@ defmodule FMRadio do
   end
 
   definstance radio do
-    usb_bulk_in()
-    |> transform({0, 0}, &iq_pair/2)
-    |> channel()
-    |> discriminator()
-    |> mpx()
-    |> stereo(blend_hw(:value))
-    |> transform(0, &level/2, name: :level)
-    |> map(&volume(&1, gain_hw(:value)))
-    |> i2s_out()
+    locked = usb_bulk_in() |> transform({0, 0}, &iq_pair/2) |> channel() |> discriminator() |> mpx() |> locked()
+    locked |> map(&window/1) |> hold(:pilot)
+
+    frames = locked |> map(&channels/1) |> stereo(blend_hw(:value))
+    frames |> transform(0, &level/2) |> hold(:level)
+    frames |> map(&volume(&1, gain_hw(:value))) |> i2s_out()
   end
 
   # the station the radio starts on (82.5 MHz: NHK-FM in the Kanto region)
@@ -307,10 +316,7 @@ defmodule FMRadio do
   The pilot PLL's last window (2^14 MPX samples, 68 ms): {window count (8 bits), the pilot's
   in-phase level, its quadrature} (signed 16 bit each).
   """
-  def pilot do
-    {_theta, _integ, _i, _q, win, _si, _sq, p} = radio(:state, :pilot)
-    {win >>> 14, signed(p &&& 0xFFFF, 16), signed(p >>> 16, 16)}
-  end
+  def pilot, do: radio(:value, :pilot)
 
   # Hz -> "82.5"
   defp mhz(f) do
@@ -345,7 +351,7 @@ defmodule FMRadio do
 
     :timer.sleep(1000)
     {seq, pilot_i, pilot_q} = pilot()
-    IO.puts("fm: #{t + 1} s: level #{radio(:state, :level)}, pilot window #{seq}: #{pilot_i} / #{pilot_q}")
+    IO.puts("fm: #{t + 1} s: level #{radio(:value, :level)}, pilot window #{seq}: #{pilot_i} / #{pilot_q}")
     play(t + 1, stop, steps)
   end
 end

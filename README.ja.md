@@ -40,10 +40,14 @@ def mpx(d) do
   d |> chunk_every(32, 4, :discard) |> map(&mpx_tap/1)
 end
 
-@spec stereo(stream(s18), u9) :: stream(u32)                          # blend: 0 でモノラル、256 でステレオ
-def stereo(x, blend) do
-  x
-  |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2, name: :pilot)  # 19 kHz のパイロットの PLL、L-R の取り出し、パイロットの測定
+@spec locked(stream(s18)) :: stream({{s18, s20}, {u8, s16, s16}})
+def locked(x) do
+  x |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2)              # 19 kHz のパイロットの PLL: {MPX, L-R の取り出し} と、最後のパイロットの窓
+end
+
+@spec stereo(stream({s18, s20}), u9) :: stream(u32)                   # blend: 0 でモノラル、256 でステレオ
+def stereo(xm, blend) do
+  xm
   |> chunk_every(225, 5, :discard) |> map(&stereo_tap/1)              # FIR で 1/5 に間引く: 48 kHz の {L+R, L-R}
   |> transform({0, 0, 0}, &stereo_out(&1, &2, blend))                # ステレオの混ぜ具合、マトリクス、デエンファシス -> {R, L}
 end
@@ -59,15 +63,12 @@ definstance blend_hw(b), initial: 256 do
 end
 
 definstance radio do
-  usb_bulk_in()
-  |> transform({0, 0}, &iq_pair/2)                    # IQ のバイト -> {I, Q} のワード
-  |> channel()
-  |> discriminator()
-  |> mpx()
-  |> stereo(blend_hw(:value))
-  |> transform(0, &level/2, name: :level)             # ピークのレベル（読み出せる状態）
-  |> map(&volume(&1, gain_hw(:value)))                # 音量
-  |> i2s_out()
+  locked = usb_bulk_in() |> transform({0, 0}, &iq_pair/2) |> channel() |> discriminator() |> mpx() |> locked()   # IQ のバイト → 周波数 → MPX → パイロットの PLL
+  locked |> map(&window/1) |> hold(:pilot)                            # FMRadio.pilot() で読む
+
+  frames = locked |> map(&channels/1) |> stereo(blend_hw(:value))
+  frames |> transform(0, &level/2) |> hold(:level)                    # ピークのレベル、radio(:value, :level) で読む
+  frames |> map(&volume(&1, gain_hw(:value))) |> i2s_out()            # 音量
 end
 ```
 
@@ -98,7 +99,7 @@ end
 ```elixir
 FMRadio.gain_hw(16)                 # 音量
 FMRadio.blend_hw(0)                 # モノラル（256 でステレオ）
-FMRadio.radio(:state, :level)       # ピークのレベル
+FMRadio.radio(:value, :level)       # ピークのレベル
 FMRadio.pilot()                     # 最後のパイロットの窓: {番号, パイロットの I, パイロットの Q}
 RTLSDR.tune(80_000_000)             # 別の局に切り替える
 ```

@@ -200,7 +200,7 @@ defmodule FMPanel do
     if age < 1000 do
       %{st | age: age}
     else
-      %{st | age: 0, level: FMRadio.radio(:state, :level), sn: st.blend.db, status_due: true}
+      %{st | age: 0, level: FMRadio.radio(:value, :level), sn: st.blend.db, status_due: true}
       |> watchdog()
     end
   end
