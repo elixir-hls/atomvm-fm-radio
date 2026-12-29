@@ -237,11 +237,13 @@ defmodule FMRadio do
 
   # what the CPU changes while the radio plays: the volume and the stereo blend, levels the
   # radio's functions read at each sample
-  definstance gain_hw(g :: u9), initial: 6 do
+  @spec gain_hw(u9) :: u9
+  definstance gain_hw(g), initial: 6 do
     g
   end
 
-  definstance blend_hw(b :: u9), initial: 256 do
+  @spec blend_hw(u9) :: u9
+  definstance blend_hw(b), initial: 256 do
     b
   end
 

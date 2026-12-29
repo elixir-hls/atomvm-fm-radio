@@ -48,11 +48,13 @@ def stereo(x, blend) do
   |> transform({0, 0, 0}, &stereo_out(&1, &2, blend))                # ステレオの混ぜ具合、マトリクス、デエンファシス -> {R, L}
 end
 
-definstance gain_hw(g :: u9), initial: 6 do                          # 再生中に CPU が変える値:
+@spec gain_hw(u9) :: u9
+definstance gain_hw(g), initial: 6 do                          # 再生中に CPU が変える値:
   g                                                                   # ラジオの関数が読むレベル
 end
 
-definstance blend_hw(b :: u9), initial: 256 do
+@spec blend_hw(u9) :: u9
+definstance blend_hw(b), initial: 256 do
   b
 end
 

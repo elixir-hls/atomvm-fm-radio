@@ -49,11 +49,13 @@ def stereo(x, blend) do
   |> transform({0, 0, 0}, &stereo_out(&1, &2, blend))                # blend, matrix, de-emphasis -> {R, L}
 end
 
-definstance gain_hw(g :: u9), initial: 6 do                          # what the CPU changes while it plays:
+@spec gain_hw(u9) :: u9
+definstance gain_hw(g), initial: 6 do                          # what the CPU changes while it plays:
   g                                                                   # levels the radio's functions read
 end
 
-definstance blend_hw(b :: u9), initial: 256 do
+@spec blend_hw(u9) :: u9
+definstance blend_hw(b), initial: 256 do
   b
 end
 
