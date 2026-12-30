@@ -8,7 +8,7 @@ defmodule FMRadio.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      {EHLS.Nerves.FPGA, otp_app: :atomvm_fm_radio},
+      {EHLS.Nerves.FPGA, otp_app: :elixir_hls_fm_radio},
       Supervisor.child_spec({Task, &FMRadio.start/0}, restart: :permanent)
     ]
 

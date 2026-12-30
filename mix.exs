@@ -1,7 +1,7 @@
-defmodule AtomVMFMRadio.MixProject do
+defmodule ElixirHLSFMRadio.MixProject do
   use Mix.Project
 
-  @app :atomvm_fm_radio
+  @app :elixir_hls_fm_radio
   @version "0.3.0"
 
   # one application, two boards: MIX_TARGET=tang25k_riscv (the default), MIX_TARGET=kr260
