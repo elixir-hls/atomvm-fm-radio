@@ -15,7 +15,7 @@ elixir -pa "$W/beams" -e '
   :rand.seed(:exsss, {7, 8, 9})
   xs = for i <- 0..(n - 1), do: round(1_500_000 * :math.sin(i / 37.0) + 300_000 + :rand.uniform(400_000) - 200_000)
   File.write!(Path.join(dir, "in.hex"), Enum.map(xs, &(Integer.to_string(&1 &&& 0x3FFFFF, 16) <> "\n")))
-  {ys, _} = Enum.map_reduce(xs, {0, 0}, &FMMono.deemphasis/2)
+  {ys, _} = Enum.flat_map_reduce(xs, {0, 0}, &FMMono.deemphasis/2)
   File.write!(Path.join(dir, "elixir.txt"), Enum.map(ys, &(String.pad_leading(Integer.to_string(&1 &&& 0xFFFF, 16), 4, "0") <> "\n")))
 ' "$N" "$W"
 iverilog -g2012 -o "$W/sim" mono_out_tb.v "$RTL/stereo_out.v"
