@@ -2,22 +2,55 @@
 
 English | [日本語](README.ja.md)
 
-A stereo FM radio on AtomVM (Sipeed Tang Primer 25K) whose whole demodulator is written in
-Elixir and runs in the FPGA: the RTL-SDR's IQ goes from the USB host through the demodulator to
-the I2S amplifiers without passing through the CPU, while Elixir on the CPU runs the touch
-screen panel. The same application also runs on the AMD KR260 with Nerves
-([On the KR260](#on-the-kr260)); the rest of this page is about the Tang. Built with [ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv) (with [elixir-hls](https://github.com/elixir-hls/elixir-hls))
-and the part packages (mix.exs, config/config.exs)
-[ehls_usb_host](https://github.com/elixir-hls/ehls_usb_host),
+A stereo FM radio written in Elixir, from the demodulator in the FPGA to the touch panel on the CPU.
+**The same Elixir code runs on two boards whose CPUs and FPGA makers are different.**
+
+<table>
+<tr>
+<td width="41%"><img src="docs/images/fm_radio.jpg" alt="The radio on the Tang Primer 25K: RTL-SDR, USB hub, Dock, USB3300 ULPI board, two I2S amplifiers and the 3.5inch display"></td>
+<td width="59%"><img src="docs/images/fm_radio_kr260.jpg" alt="The radio on the KR260: RTL-SDR in a USB port, two I2S amplifiers on PMOD1 and the 3.5inch display on the Raspberry Pi header"></td>
+</tr>
+<tr>
+<td align="center"><b>Sipeed Tang Primer 25K</b><br>Gowin FPGA, RISC-V, AtomVM</td>
+<td align="center"><b>AMD KR260</b><br>AMD FPGA, Arm, Nerves</td>
+</tr>
+</table>
+
+The demodulator, the stereo blend and the panel are the files in [lib/](lib), used as they are for both boards.
+`MIX_TARGET` chooses the board when the radio is built:
+
+```sh
+MIX_TARGET=tang25k_riscv mix ehls.build    # the default
+MIX_TARGET=kr260 mix ehls.build
+```
+
+| | Tang Primer 25K | KR260 |
+|---|---|---|
+| FPGA | Gowin GW5A-25 | AMD Zynq UltraScale+ (Kria K26) |
+| CPU | RISC-V (VexRiscv), a circuit in the FPGA | Arm Cortex-A53, four cores beside the FPGA |
+| Elixir runs on | AtomVM (Zephyr) | the Erlang VM (Nerves, Linux) |
+| The RTL-SDR's USB | a USB host in the FPGA | the board's USB port, its data straight into the FPGA |
+| FPGA logic used | 65% (with the [soft USB PHY](#on-the-soft-usb-phy-no-usb3300)) | 5% |
+| FPGA tool | Gowin IDE | Vivado |
+| Parts and pins | [config/tang25k_riscv.exs](config/tang25k_riscv.exs) | [config/kr260.exs](config/kr260.exs) |
+
+What differs is outside lib/: the config of each board, its packages in [mix.exs](mix.exs), and for the
+KR260 the files Nerves starts from ([nerves/](nerves), rel/, rootfs_overlay/). The packages hide the rest, such as whose USB
+host it is.
+
+On both, the RTL-SDR's IQ goes through the demodulator to the I2S amplifiers without passing through
+the CPU, while Elixir on the CPU runs the touch screen panel.
+
+The radio is built with [elixir-hls](https://github.com/elixir-hls/elixir-hls) (EHLS), a development environment for
+writing the whole of a system with an FPGA in Elixir, and its packages:
+[ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv) (the Tang),
+[ehls_usb_host](https://github.com/elixir-hls/ehls_usb_host) (the Tang's USB host),
 [ehls_rtlsdr](https://github.com/elixir-hls/ehls_rtlsdr),
 [ehls_i2s](https://github.com/elixir-hls/ehls_i2s) and
-[ehls_ili9486](https://github.com/elixir-hls/ehls_ili9486).
+[ehls_ili9486](https://github.com/elixir-hls/ehls_ili9486). The KR260's `ehls_kr260` and `ehls_nerves` are not released yet, so
+for now only the Tang version can be built from public packages.
 
-![The radio: RTL-SDR, USB hub, Tang Primer 25K Dock, USB3300 ULPI board, two I2S amplifiers and the 3.5inch display](docs/images/fm_radio.jpg)
-
-The RTL-SDR Blog V4 (top) on a USB hub, the USB3300 ULPI PHY board (right of the Dock) as
-the USB host's PHY, two MAX98357A I2S amplifiers (one per channel) on PMOD J5 and the
-3.5inch RPi Display with its touch panel.
+## The code
 
 ```elixir
 use EHLS,
@@ -108,6 +141,8 @@ RTLSDR.tune(80_000_000)             # another station
 
 ## Build and run
 
+This section is about the Tang; for the KR260 see [On the KR260](#on-the-kr260).
+
 What has to be installed first (the README of atomvm-tang25k and of elixir-hls tell more):
 
 - Sipeed Tang Primer 25K + Dock with the SDRAM module, the parts of [Hardware](#hardware)
@@ -158,6 +193,9 @@ list: `chan.sh` (channel filter), `disc.sh`
 
 ## Hardware
 
+The photo of the Tang shows the RTL-SDR Blog V4 (top) on a USB hub, the USB3300 board right of the Dock,
+the two amplifiers (one per channel) and the display with its touch panel.
+
 Tang Primer 25K Dock with a USB3300 ULPI PHY (PMOD J4 / J5), an RTL-SDR (R828D) on it,
 MAX98357A I2S amplifiers on J5's free pins (J5-7 LRCLK, J5-8 BCLK, J5-6 DIN) and the 3.5inch
 RPi Display (J6, its default). The RTL-SDR works attached directly to the USB3300 or behind one
@@ -202,7 +240,7 @@ the panel are the same source, the board's parts and pins are in config/kr260.ex
 | Display | the Raspberry Pi header J21, plugged in directly, pin 1 to pin 1, with the power off |
 | I2S amplifiers | PMOD1: 3 LRCLK, 5 BCLK, 7 DIN, 9 GND, 11 3.3 V |
 
-`ehls_kr260` and `ehls_nerves` are not on Hex yet: give working copies of them, `EHLS_KR260=/path EHLS_NERVES=/path`.
+`ehls_kr260` and `ehls_nerves` are not released yet. Once you have working copies of them, name them with `EHLS_KR260=/path EHLS_NERVES=/path`.
 
 ```sh
 export MIX_TARGET=kr260

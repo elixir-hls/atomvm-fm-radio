@@ -2,23 +2,56 @@
 
 [English](README.md) | 日本語
 
-AtomVM の上で動く、FM ステレオ放送の受信機です（Sipeed Tang Primer 25K）。復調の処理は、
-すべて Elixir で書かれていて、FPGA の中で動きます。RTL-SDR から来る IQ のデータは、USB ホスト
-から復調器を通って、I2S のアンプまで、CPU を通らずに流れます。その間、CPU の上では、
-Elixir のプログラムがタッチパネルの画面を動かします。
+Elixir で書いた、FM ステレオ放送の受信機です。FPGA の中の復調器から、CPU で動くタッチパネルの画面まで、
+Elixir で書いています。**同じ Elixir のコードが、CPU も FPGA のメーカーも違う 2 つのボードで動きます。**
 
-[ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv)（[elixir-hls](https://github.com/elixir-hls/elixir-hls) を使う）と、
-次の部品のパッケージで作っています（mix.exs、config/config.exs）。
-[ehls_usb_host](https://github.com/elixir-hls/ehls_usb_host)、
+<table>
+<tr>
+<td width="41%"><img src="docs/images/fm_radio.jpg" alt="Tang Primer 25K の受信機: RTL-SDR、USB ハブ、Dock、USB3300（ULPI）のボード、2 つの I2S アンプ、3.5 インチの液晶"></td>
+<td width="59%"><img src="docs/images/fm_radio_kr260.jpg" alt="KR260 の受信機: USB ポートの RTL-SDR、PMOD1 の 2 つの I2S アンプ、Raspberry Pi 用ヘッダーの 3.5 インチの液晶"></td>
+</tr>
+<tr>
+<td align="center"><b>Sipeed Tang Primer 25K</b><br>Gowin の FPGA、RISC-V、AtomVM</td>
+<td align="center"><b>AMD KR260</b><br>AMD の FPGA、Arm、Nerves</td>
+</tr>
+</table>
+
+復調器、ステレオの混ぜ具合の制御、操作パネルは [lib/](lib) にあり、どちらのボードでも、このファイルを
+そのまま使います。ボードは、ビルドするときに `MIX_TARGET` で選びます。
+
+```sh
+MIX_TARGET=tang25k_riscv mix ehls.build    # 既定
+MIX_TARGET=kr260 mix ehls.build
+```
+
+| | Tang Primer 25K | KR260 |
+|---|---|---|
+| FPGA | Gowin GW5A-25 | AMD Zynq UltraScale+（Kria K26） |
+| CPU | RISC-V（VexRiscv）。FPGA の中の回路 | Arm Cortex-A53 が 4 コア。FPGA の隣にある |
+| Elixir が動く場所 | AtomVM（Zephyr） | Erlang VM（Nerves、Linux） |
+| RTL-SDR をつなぐ USB | FPGA の中の USB ホスト | ボードの USB ポート。データは直接 FPGA に入る |
+| 使う FPGA のロジック | 65%（ソフト USB PHY のとき） | 5% |
+| FPGA のツール | Gowin IDE | Vivado |
+| 部品とピンの設定 | [config/tang25k_riscv.exs](config/tang25k_riscv.exs) | [config/kr260.exs](config/kr260.exs) |
+
+ボードごとに違うものは、lib/ の外にあります。ボードの設定、[mix.exs](mix.exs) に書いたボード用のパッケージ、
+それに KR260 では、Nerves が起動に使うファイル（[nerves/](nerves)、rel/、rootfs_overlay/）です。
+USB ホストの違いなどは、パッケージが吸収します。
+
+どちらのボードでも、RTL-SDR から来る IQ のデータは、CPU を通らずに、復調器から I2S のアンプまで
+流れます。その間、CPU の上では、Elixir のプログラムがタッチパネルの画面を動かします。
+
+この受信機は、FPGA を使うシステムの全体を Elixir で書くための開発環境
+[elixir-hls](https://github.com/elixir-hls/elixir-hls)（EHLS）と、次のパッケージで作っています。
+[ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv)（Tang 用）、
+[ehls_usb_host](https://github.com/elixir-hls/ehls_usb_host)（Tang の USB ホスト）、
 [ehls_rtlsdr](https://github.com/elixir-hls/ehls_rtlsdr)、
 [ehls_i2s](https://github.com/elixir-hls/ehls_i2s)、
 [ehls_ili9486](https://github.com/elixir-hls/ehls_ili9486)。
+KR260 用の `ehls_kr260` と `ehls_nerves` はまだ公開していないので、公開されているパッケージだけで
+ビルドできるのは、今は Tang 版だけです。
 
-![受信機: RTL-SDR、USB ハブ、Tang Primer 25K の Dock、USB3300（ULPI）のボード、2 つの I2S アンプ、3.5 インチの液晶](docs/images/fm_radio.jpg)
-
-上が RTL-SDR Blog V4 で、USB ハブにつながっています。Dock の右にあるのが、USB ホストの PHY
-になる USB3300（ULPI）のボードです。PMOD J5 には、MAX98357A の I2S アンプが 2 つ（左右に 1 つ
-ずつ）つながり、手前にタッチパネル付きの 3.5 インチの液晶があります。
+## コード
 
 ```elixir
 use EHLS, blocks: :config, peripherals: [:lcd]   # ブロックとピンはボードごとの設定（config/tang25k_riscv.exs、config/kr260.exs）
@@ -106,6 +139,8 @@ RTLSDR.tune(80_000_000)             # 別の局に切り替える
 
 ## ビルドと実行
 
+ここでは Tang での手順を説明します。KR260 については、[KR260 で動かす](#kr260-で動かす)を見てください。
+
 先に入れておくものです（詳しくは、atomvm-tang25k と elixir-hls の README にあります）。
 
 - Sipeed Tang Primer 25K と Dock、SDRAM のモジュール、[ハードウェア](#ハードウェア)の部品
@@ -154,6 +189,9 @@ test/ref/*.sh は、Elixir の関数を、それが置き換えた usb-rtl-sdr-t
 
 ## ハードウェア
 
+Tang の写真では、上が RTL-SDR Blog V4 で、USB ハブにつながっています。Dock の右にあるのが USB3300 のボードです。
+I2S アンプは左右に 1 つずつあり、手前にタッチパネル付きの液晶があります。
+
 Tang Primer 25K の Dock に、USB3300 の ULPI の PHY（PMOD J4 / J5）、その先の RTL-SDR（R828D）、
 MAX98357A の I2S アンプ（J5）、3.5 インチの RPi Display（J6）をつなぎます。ピンは、各パッケージの
 既定のものです（それぞれの README を見てください）。RTL-SDR は、USB3300 に直接つないでも、
@@ -170,7 +208,7 @@ config/kr260.exs にあります。
 | 液晶 | Raspberry Pi 用のヘッダー J21 に直接挿す（1 番ピンどうしを合わせ、電源を切って） |
 | I2S アンプ | PMOD1: 3 LRCLK、5 BCLK、7 DIN、9 GND、11 3.3 V |
 
-`ehls_kr260` と `ehls_nerves` はまだ Hex にないので、作業コピーを `EHLS_KR260=/path EHLS_NERVES=/path` で指定します。
+`ehls_kr260` と `ehls_nerves` はまだ公開していません。手元に作業コピーがあれば、`EHLS_KR260=/path EHLS_NERVES=/path` で指定します。
 
 ```sh
 export MIX_TARGET=kr260
