@@ -36,25 +36,34 @@ defmodule AtomVMFMRadio.MixProject do
 
   def cli, do: [default_target: :tang25k_riscv]
 
-  # a working copy of a package: its variable (EHLS_I2S=/path); else the package of Hex
+  # a working copy of a package: its variable (EHLS_BLOCKS_PATH=/path); else the package of Hex
   defp ehls(name, version, opts \\ []) do
-    case System.get_env(String.upcase(Atom.to_string(name))) do
+    # EHLS_BLOCKS already names the list of packages for the board scripts.
+    var = if name == :ehls_blocks, do: "EHLS_BLOCKS_PATH", else: String.upcase(Atom.to_string(name))
+    case System.get_env(var) do
       nil -> {name, version, opts}
       path -> {name, [path: path, override: true] ++ opts}
     end
   end
 
+  defp github_dep(name) do
+    case System.get_env(String.upcase(Atom.to_string(name))) do
+      nil -> {name, git: "https://github.com/elixir-hls/#{name}.git", branch: "main"}
+      path -> {name, path: path, override: true}
+    end
+  end
+
   defp deps do
     # the parts of both (config :elixir_hls, block_options: has the pins)
-    [ehls(:ehls_rtlsdr, "~> 0.2"), ehls(:ehls_i2s, "~> 0.2"), ehls(:ehls_ili9486, "~> 0.2")] ++ deps(Mix.target())
+    [ehls(:ehls_rtlsdr, "~> 0.2"), ehls(:ehls_blocks, "~> 0.2.0")] ++ deps(Mix.target())
   end
 
   # the AMD KR260, Nerves: the target (it brings elixir-hls and its runtime), the system. Named for this board alone, not
   # with `targets:`, as mix deps.get fetches what every target has, and ehls_kr260 and ehls_nerves are not on Hex yet
   defp deps(:kr260) do
     [
-      ehls(:ehls_kr260, "~> 0.1"),
-      ehls(:ehls_nerves, "~> 0.1"),
+      github_dep(:ehls_kr260),
+      github_dep(:ehls_nerves),
       {:nerves, "~> 1.13", runtime: false},
       {:nerves_runtime, "~> 0.13.12"},
       {:nerves_pack, "~> 0.7.1"},

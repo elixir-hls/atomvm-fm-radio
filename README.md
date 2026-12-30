@@ -46,9 +46,8 @@ writing the whole of a system with an FPGA in Elixir, and its packages:
 [ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv) (the Tang),
 [ehls_usb_host](https://github.com/elixir-hls/ehls_usb_host) (the Tang's USB host),
 [ehls_rtlsdr](https://github.com/elixir-hls/ehls_rtlsdr),
-[ehls_i2s](https://github.com/elixir-hls/ehls_i2s) and
-[ehls_ili9486](https://github.com/elixir-hls/ehls_ili9486). The KR260's `ehls_kr260` and `ehls_nerves` are not released yet, so
-for now only the Tang version can be built from public packages.
+and [ehls_blocks](https://github.com/elixir-hls/ehls_blocks) (I2S and ILI9486). The KR260 build also uses
+[ehls_kr260](https://github.com/elixir-hls/ehls_kr260) and [ehls_nerves](https://github.com/elixir-hls/ehls_nerves).
 
 ## The code
 
@@ -240,7 +239,7 @@ the panel are the same source, the board's parts and pins are in config/kr260.ex
 | Display | the Raspberry Pi header J21, plugged in directly, pin 1 to pin 1, with the power off |
 | I2S amplifiers | PMOD1: 3 LRCLK, 5 BCLK, 7 DIN, 9 GND, 11 3.3 V |
 
-`ehls_kr260` and `ehls_nerves` are not released yet. Once you have working copies of them, name them with `EHLS_KR260=/path EHLS_NERVES=/path`.
+Mix fetches `ehls_kr260` and `ehls_nerves` from GitHub. To use local copies, set `EHLS_KR260=/path` and `EHLS_NERVES=/path`.
 
 ```sh
 export MIX_TARGET=kr260

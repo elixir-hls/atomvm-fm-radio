@@ -46,10 +46,9 @@ USB ホストの違いなどは、パッケージが吸収します。
 [ehls_tang25k_riscv](https://github.com/elixir-hls/ehls_tang25k_riscv)（Tang 用）、
 [ehls_usb_host](https://github.com/elixir-hls/ehls_usb_host)（Tang の USB ホスト）、
 [ehls_rtlsdr](https://github.com/elixir-hls/ehls_rtlsdr)、
-[ehls_i2s](https://github.com/elixir-hls/ehls_i2s)、
-[ehls_ili9486](https://github.com/elixir-hls/ehls_ili9486)。
-KR260 用の `ehls_kr260` と `ehls_nerves` はまだ公開していないので、公開されているパッケージだけで
-ビルドできるのは、今は Tang 版だけです。
+[ehls_blocks](https://github.com/elixir-hls/ehls_blocks)（I2S と ILI9486）。
+KR260 版では [ehls_kr260](https://github.com/elixir-hls/ehls_kr260) と
+[ehls_nerves](https://github.com/elixir-hls/ehls_nerves) も使います。
 
 ## コード
 
@@ -208,7 +207,7 @@ config/kr260.exs にあります。
 | 液晶 | Raspberry Pi 用のヘッダー J21 に直接挿す（1 番ピンどうしを合わせ、電源を切って） |
 | I2S アンプ | PMOD1: 3 LRCLK、5 BCLK、7 DIN、9 GND、11 3.3 V |
 
-`ehls_kr260` と `ehls_nerves` はまだ公開していません。手元に作業コピーがあれば、`EHLS_KR260=/path EHLS_NERVES=/path` で指定します。
+Mix は `ehls_kr260` と `ehls_nerves` を GitHub から取得します。手元の作業コピーを使う場合は、`EHLS_KR260=/path EHLS_NERVES=/path` で指定します。
 
 ```sh
 export MIX_TARGET=kr260
