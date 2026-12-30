@@ -209,6 +209,9 @@ config/kr260.exs にあります。
 
 Mix は `ehls_kr260` と `ehls_nerves` を GitHub から取得します。手元の作業コピーを使う場合は、`EHLS_KR260=/path EHLS_NERVES=/path` で指定します。
 
+KR260 版のビルドには、ボードと同じ Erlang/OTP 29 をホストにも使います（OTP 29 向けの Elixir と nerves_bootstrap）。
+Vivado を `PATH` に、CIRCT のバイナリの場所を `CIRCT_BIN` に指定してください。
+
 ```sh
 export MIX_TARGET=kr260
 mix deps.get
