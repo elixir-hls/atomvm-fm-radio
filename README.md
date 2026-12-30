@@ -1,4 +1,4 @@
-# atomvm-fm-radio
+# elixir-hls-fm-radio
 
 English | [日本語](README.ja.md)
 
@@ -157,7 +157,7 @@ Everything else comes with Mix: `mix deps.get` puts the target (ehls_tang25k_ris
 atomvm-tang25k and the four block packages into deps/ from Hex, at the versions of mix.lock.
 
 ```sh
-git clone https://github.com/elixir-hls/atomvm-fm-radio.git && cd atomvm-fm-radio
+git clone https://github.com/elixir-hls/elixir-hls-fm-radio.git && cd elixir-hls-fm-radio
 mix deps.get
 mix ehls.setup                                        # once for the machine: the base's LiteX, AtomVM and
                                                       # host tools (in ~/.cache/ehls, some tens of minutes)

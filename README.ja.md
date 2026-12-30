@@ -1,4 +1,4 @@
-# atomvm-fm-radio
+# elixir-hls-fm-radio
 
 [English](README.md) | 日本語
 
@@ -156,7 +156,7 @@ RTLSDR.tune(80_000_000)             # 別の局に切り替える
 atomvm-tang25k、4 つの部品のパッケージが、mix.lock に記録された版で Hex から deps/ に入ります。
 
 ```sh
-git clone https://github.com/elixir-hls/atomvm-fm-radio.git && cd atomvm-fm-radio
+git clone https://github.com/elixir-hls/elixir-hls-fm-radio.git && cd elixir-hls-fm-radio
 mix deps.get
 mix ehls.setup                                        # マシンに一度だけ: 土台の LiteX、AtomVM、ホストの道具
                                                       # （~/.cache/ehls に。数十分）
