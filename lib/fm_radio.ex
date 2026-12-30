@@ -4,43 +4,47 @@ defmodule FMRadio do
   demodulator to the I2S amplifiers inside the FPGA; Elixir sets the RTL-SDR up, starts /
   stops the instance `radio` and controls it while it runs (tuning, volume, level).
   """
-  # I2S on J5's free pins beside the USB3300 (J4 / J5); on the soft USB PHY the config moves the blocks (README)
-  use EHLS,
-    blocks: [EHLS.USBHost, {EHLS.I2S, pins: [lrclk: "j5:2", bclk: "j5:6", dout: "j5:7"]}, EHLS.RPiDisplay35],
-    peripherals: [:lcd]
+  # the USB host, the amplifiers' and the display's pins: the board's (config/tang25k_riscv.exs, config/kr260.exs)
+  use EHLS, blocks: :config, peripherals: [:lcd]
+  import EHLS.Stream
 
   # Saturation, to 16 bits and to the 8 bits of offset binary
-  defhls sat16(v :: s32) :: s16 do
+  @spec sat16(s32) :: s16
+  def sat16(v) do
     if v > 32767, do: 32767, else: if(v < -32768, do: -32768, else: v)
   end
 
-  defhls offset8(v :: s32) :: u8 do
+  @spec offset8(s32) :: u8
+  def offset8(v) do
     if v > 127, do: 255, else: if(v < -128, do: 0, else: v + 128)
   end
 
   # The volume, gain / 256 on both channels (32 = -18 dB, at most 256): in the radio the
   # level gain_hw gives, set while playing with gain_hw(g)
-  defhls volume(frame :: u32, gain :: u9) :: u32 do
+  @spec volume(u32, u9) :: u32
+  def volume(frame, gain) do
     g = if gain > 256, do: 256, else: gain
     l = signed(frame &&& 0xFFFF, 16) * g >>> 8
     r = signed(frame >>> 16, 16) * g >>> 8
     (l &&& 0xFFFF) ||| (r &&& 0xFFFF) <<< 16
   end
 
-  # The peak level of the audio (decaying by 2^-12 per sample, ~85 ms): the frames pass
-  # through, the state is the level; placed as transform(0, &level/2, name: :level),
-  # radio(:state, :level) reads it while playing
-  defhls level(frame :: u32, peak :: u16) :: {u32, u16} do
+  # The peak level of the audio (decaying by 2^-12 per sample, ~85 ms), after each frame:
+  # radio(:value, :level) reads the last while playing
+  @spec level(u32, u16) :: {[u16], u16}
+  def level(frame, peak) do
     v = signed(frame &&& 0xFFFF, 16)
     a = if v < 0, do: -v, else: v
     decayed = peak - (peak >>> 12)
-    {frame, if(a > decayed, do: a, else: decayed)}
+    peak2 = if a > decayed, do: a, else: decayed
+    {[peak2], peak2}
   end
 
   # IQ bytes (I, Q, I, Q, ...; offset binary) -> one {I[15:8], Q[7:0]} word per sample, the
   # bytes as signed values (so that a zero-filled history means silence): every other byte
   # produces nothing (an empty list)
-  defhls iq_pair(b :: u8, st :: {u8, u8}) :: {[u16], {u8, u8}} do
+  @spec iq_pair(u8, {u8, u8}) :: {[u16], {u8, u8}}
+  def iq_pair(b, st) do
     {have_i, i} = st
     if have_i == 1, do: {[(i <<< 8 ||| b) ^^^ 0x8080], {0, 0}}, else: {[], {1, b}}
   end
@@ -50,7 +54,8 @@ defmodule FMRadio do
   # tap k on the k-th newest of the chunk. Bit-exact with chan_fir.v (test/ref/chan.sh).
   @chan FMCoeffs.chan()
 
-  defhls chan_tap(w :: tuple(u16, 31)) :: u16 do
+  @spec chan_tap(tuple(u16, 31)) :: u16
+  def chan_tap(w) do
     {ai, aq} =
       for k <- 0..15, reduce: {0, 0} do
         {ai, aq} ->
@@ -73,7 +78,8 @@ defmodule FMRadio do
   # (test/ref/disc.sh).
   @atan [8192, 4836, 2555, 1297, 651, 326, 163, 81, 41, 20, 10, 5, 3, 1, 1, 0]
 
-  defhls phase(iq :: u16) :: u16 do
+  @spec phase(u16) :: u16
+  def phase(iq) do
     i = (iq >>> 8 &&& 0xFF) - 128
     q = (iq &&& 0xFF) - 128
     # into the right half plane (x >= 0)
@@ -94,8 +100,9 @@ defmodule FMRadio do
     z
   end
 
-  defhls phase_step(ph :: u16, prev :: u16) :: {s16, u16} do
-    {signed(ph - prev, 16), ph}
+  @spec phase_step(u16, u16) :: {[s16], u16}
+  def phase_step(ph, prev) do
+    {[signed(ph - prev, 16)], ph}
   end
 
   @fir1 FMCoeffs.fir1()
@@ -107,7 +114,8 @@ defmodule FMRadio do
   # fir_dec.v (test/ref/fir.sh).
 
   # d (s16, 960 kS/s) -> MPX x (s18): 32 taps, saturated (every 4th: 240 kS/s)
-  defhls mpx_tap(w :: tuple(s16, 32)) :: s18 do
+  @spec mpx_tap(tuple(s16, 32)) :: s18
+  def mpx_tap(w) do
     v = Enum.sum(for k <- 0..31, do: elem(w, 31 - k) * Enum.at(@fir1, k)) >>> 15
     if v > 131_071, do: 131_071, else: if(v < -131_072, do: -131_072, else: v)
   end
@@ -117,17 +125,19 @@ defmodule FMRadio do
   # measures the pilot: over each window of 2^14 samples (68 ms) the sums of its low-passed
   # in-phase and quadrature parts, at the window's end their means (saturated to 16 bits) in
   # `pilot` {Q[31:16], I[15:0]} and the window count in `win` (bits 21:14; bits 13:0 count
-  # the samples) for FMStereo, which reads the state (named :pilot) with pilot/0. Bit-exact
+  # the samples). The last window goes out beside {x, m}, for FMStereo (pilot/0). Bit-exact
   # with stereo_pll.v (test/ref/stereo.sh) but for its integrator, held within +-2^20 here (the
   # reference test never reaches it). The sums fit 32 bits: |i_lp|, |q_lp| < 2^17.
   @sin FMCoeffs.sin()
 
-  defhls pilot_pll(x :: s18, st :: {u32, s32, s24, s24, u32, s32, s32, u32}) :: {{s18, s20}, {u32, s32, s24, s24, u32, s32, s32, u32}} do
+  @spec pilot_pll(s18, {u32, s32, s24, s24, u32, s32, s32, u32}) ::
+          {[{{s18, s20}, {u8, s16, s16}}], {u32, s32, s24, s24, u32, s32, s32, u32}}
+  def pilot_pll(x, st) do
     {theta, integ, i_lp, q_lp, win, si, sq, pilot} = st
     a = theta >>> 22
     s1 = Enum.at(@sin, a)
-    c1 = Enum.at(@sin, a + 256)
-    s2 = Enum.at(@sin, theta >>> 21)
+    c1 = Enum.at(@sin, a + 256 &&& 0x3FF)
+    s2 = Enum.at(@sin, theta >>> 21 &&& 0x3FF)
     # phase detector, L-R (the subcarrier sin(2 theta)), the pilot's I / Q (low-passed)
     pd = x * c1
     m = (x * s2) >>> 14
@@ -154,13 +164,21 @@ defmodule FMRadio do
         {si2, sq2, pilot}
       end
 
-    {{x, m}, {theta2, integ2, i2, q2, win2, si3, sq3, pilot2}}
+    window = {win2 >>> 14, signed(pilot2 &&& 0xFFFF, 16), signed(pilot2 >>> 16, 16)}
+    {[{{x, m}, window}], {theta2, integ2, i2, q2, win2, si3, sq3, pilot2}}
   end
+
+  # the two parts of what the PLL gives: the channels, the pilot's last window
+  @spec channels({{s18, s20}, {u8, s16, s16}}) :: {s18, s20}
+  def channels({xm, _window}), do: xm
+  @spec window({{s18, s20}, {u8, s16, s16}}) :: {u8, s16, s16}
+  def window({_xm, window}), do: window
 
   # {x, m} (240 kS/s) -> {L+R, L-R} (s22 each, 48 kHz): FIR2 (224 taps, every 5th) on both, in
   # one loop (two buffer reads and one coefficient per tap). A chunk of 225, its oldest without a
   # tap: the outputs fall on the 5th sample of each 5, as in fir_dec.v (PHASE 4)
-  defhls stereo_tap(w :: tuple({s18, s20}, 225)) :: {s22, s22} do
+  @spec stereo_tap(tuple({s18, s20}, 225)) :: {s22, s22}
+  def stereo_tap(w) do
     {s, d} =
       for k <- 0..223, reduce: {0, 0} do
         {s, d} ->
@@ -175,7 +193,8 @@ defmodule FMRadio do
   # {L+R, L-R} -> a frame {R, L} (16 bits each): DC block (rounded, 2^-10), blend (0 = mono
   # .. 256 = full stereo, a level after the state), matrix, 50 us de-emphasis per channel,
   # saturation. Bit-exact with stereo_out.v.
-  defhls stereo_out(sd :: {s22, s22}, st :: {s22, s32, s32}, blend :: u9) :: {u32, {s22, s32, s32}} do
+  @spec stereo_out({s22, s22}, {s22, s32, s32}, u9) :: {[u32], {s22, s32, s32}}
+  def stereo_out(sd, st, blend) do
     {s, d} = sd
     {dc, yl, yr} = st
     dc2 = signed(dc + ((s - dc + 512) >>> 10), 22)
@@ -189,56 +208,64 @@ defmodule FMRadio do
     vr = yr2 >>> 8
     ol = sat16(vl)
     orr = sat16(vr)
-    {(ol &&& 0xFFFF) ||| (orr &&& 0xFFFF) <<< 16, {dc2, yl2, yr2}}
+    {[(ol &&& 0xFFFF) ||| (orr &&& 0xFFFF) <<< 16], {dc2, yl2, yr2}}
   end
 
-  # The demodulator in four stream functions, each one compared with the reference Verilog
-  # (test/ref/*.sh): on the CPU they take a list and give a list, from the initial states.
+  # The demodulator in stream functions, each one compared with the reference Verilog
+  # (test/ref/*.sh): on the CPU they take a list and give a stream, from the initial states.
 
   # signed {I, Q} words -> the channel filter's output (offset binary)
-  defhls channel(iq :: stream(u16)) :: stream(u16) do
+  @spec channel(stream(u16)) :: stream(u16)
+  def channel(iq) do
     iq |> chunk_every(31, 1, :discard) |> map(&chan_tap/1)
   end
 
   # {I, Q} (offset binary) -> the instantaneous frequency d (960 kS/s)
-  defhls discriminator(iq :: stream(u16)) :: stream(s16) do
+  @spec discriminator(stream(u16)) :: stream(s16)
+  def discriminator(iq) do
     iq |> map(&phase/1) |> transform(0, &phase_step/2)
   end
 
   # d -> MPX x (FIR /4: 240 kS/s)
-  defhls mpx(d :: stream(s16)) :: stream(s18) do
+  @spec mpx(stream(s16)) :: stream(s18)
+  def mpx(d) do
     d |> chunk_every(32, 4, :discard) |> map(&mpx_tap/1)
   end
 
-  # MPX x -> {R, L} frames at 48 kHz: the pilot PLL (its state named :pilot), FIR /5 on
-  # {L+R, L-R}, blend (0 = mono .. 256 = full stereo), matrix, de-emphasis
-  defhls stereo(x :: stream(s18), blend :: u9) :: stream(u32) do
-    x
-    |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2, name: :pilot)
+  # MPX x -> {{x, m}, the pilot's last window}: the pilot PLL
+  @spec locked(stream(s18)) :: stream({{s18, s20}, {u8, s16, s16}})
+  def locked(x) do
+    x |> transform({0, 0, 0, 0, 0, 0, 0, 0}, &pilot_pll/2)
+  end
+
+  # {x, m} -> {R, L} frames at 48 kHz: FIR /5 on {L+R, L-R}, blend (0 = mono .. 256 = full
+  # stereo), matrix, de-emphasis
+  @spec stereo(stream({s18, s20}), u9) :: stream(u32)
+  def stereo(xm, blend) do
+    xm
     |> chunk_every(225, 5, :discard) |> map(&stereo_tap/1)
     |> transform({0, 0, 0}, &stereo_out(&1, &2, blend))
   end
 
   # what the CPU changes while the radio plays: the volume and the stereo blend, levels the
   # radio's functions read at each sample
-  definstance gain_hw(g :: u9), initial: 6 do
+  @spec gain_hw(u9) :: u9
+  definstance gain_hw(g), initial: 6 do
     g
   end
 
-  definstance blend_hw(b :: u9), initial: 256 do
+  @spec blend_hw(u9) :: u9
+  definstance blend_hw(b), initial: 256 do
     b
   end
 
   definstance radio do
-    usb_bulk_in()
-    |> transform({0, 0}, &iq_pair/2)
-    |> channel()
-    |> discriminator()
-    |> mpx()
-    |> stereo(blend_hw(:value))
-    |> transform(0, &level/2, name: :level)
-    |> map(&volume(&1, gain_hw(:value)))
-    |> i2s_out()
+    locked = usb_bulk_in() |> transform({0, 0}, &iq_pair/2) |> channel() |> discriminator() |> mpx() |> locked()
+    locked |> map(&window/1) |> hold(:pilot)
+
+    frames = locked |> map(&channels/1) |> stereo(blend_hw(:value))
+    frames |> transform(0, &level/2) |> hold(:level)
+    frames |> map(&volume(&1, gain_hw(:value))) |> i2s_out()
   end
 
   # the station the radio starts on (82.5 MHz: NHK-FM in the Kanto region)
@@ -256,7 +283,8 @@ defmodule FMRadio do
 
   defp play_at(freq) do
     IO.puts("fm: open RTL-SDR at #{mhz(freq)} MHz: #{inspect(open(freq, 3))}")
-    :ok = RTLSDR.start()
+    # (one that failed: the panel's watchdog opens it again)
+    IO.puts("fm: IQ into the FPGA: #{inspect(RTLSDR.start())}")
   end
 
   @doc """
@@ -277,8 +305,8 @@ defmodule FMRadio do
     ]
 
     play(0, 32, steps)
-    {pkts, naks, errs} = RTLSDR.stats()
-    IO.puts("fm: bulk packets #{pkts}, naks #{naks}, errors #{errs}")
+    %{transfers: n, errors: errs} = RTLSDR.stats()
+    IO.puts("fm: USB transfers #{n}, errors #{errs}")
     RTLSDR.stop()
     radio(:stop)
     :ok
@@ -288,10 +316,7 @@ defmodule FMRadio do
   The pilot PLL's last window (2^14 MPX samples, 68 ms): {window count (8 bits), the pilot's
   in-phase level, its quadrature} (signed 16 bit each).
   """
-  def pilot do
-    {_theta, _integ, _i, _q, win, _si, _sq, p} = radio(:state, :pilot)
-    {win >>> 14, signed(p &&& 0xFFFF, 16), signed(p >>> 16, 16)}
-  end
+  def pilot, do: radio(:value, :pilot)
 
   # Hz -> "82.5"
   defp mhz(f) do
@@ -326,7 +351,7 @@ defmodule FMRadio do
 
     :timer.sleep(1000)
     {seq, pilot_i, pilot_q} = pilot()
-    IO.puts("fm: #{t + 1} s: level #{radio(:state, :level)}, pilot window #{seq}: #{pilot_i} / #{pilot_q}")
+    IO.puts("fm: #{t + 1} s: level #{radio(:value, :level)}, pilot window #{seq}: #{pilot_i} / #{pilot_q}")
     play(t + 1, stop, steps)
   end
 end

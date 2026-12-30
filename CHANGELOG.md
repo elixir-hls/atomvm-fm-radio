@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 (2026-12-30)
+
+- On the renamed packages: `ehls_tang25k_riscv`, `ehls_usb_host`, `ehls_rtlsdr`, `ehls_blocks` (I2S and ILI9486).
+- One application for two boards: the Tang Primer 25K (`MIX_TARGET=tang25k_riscv`, the default) and
+  the AMD KR260 with Nerves (`MIX_TARGET=kr260`), the blocks and pins in config/<target>.exs. The KR260 build fetches `ehls_kr260` and `ehls_nerves` from GitHub.
+- The functions of circuits are `def` with a `@spec` (elixir-hls has no `defhls` any more), and the instances with arguments have one too; the
+  circuits are as before.
+- The functions of `transform` give a list, `{[y], next}`, as `Stream.transform/3`'s (elixir-hls 0.4); the circuits are as before.
+
 ## 0.2.0 (2026-12-21)
 
 On elixir_hls 0.3.0, atomvm_tang25k_hls 0.3.0 and atomvm_tang25k_usb_host 0.4.0, all from Hex.
