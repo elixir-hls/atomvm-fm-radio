@@ -7,6 +7,7 @@
   the AMD KR260 with Nerves (`MIX_TARGET=kr260`), the blocks and pins in config/<target>.exs. The KR260 needs `ehls_kr260` and `ehls_nerves`, which are not on Hex yet.
 - The functions of circuits are `def` with a `@spec` (elixir-hls has no `defhls` any more), and the instances with arguments have one too; the
   circuits are as before.
+- The functions of `transform` give a list, `{[y], next}`, as `Stream.transform/3`'s (elixir-hls 0.4); the circuits are as before.
 
 ## 0.2.0 (2026-12-21)
 

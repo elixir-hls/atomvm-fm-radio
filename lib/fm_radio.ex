@@ -31,13 +31,13 @@ defmodule FMRadio do
 
   # The peak level of the audio (decaying by 2^-12 per sample, ~85 ms), after each frame:
   # radio(:value, :level) reads the last while playing
-  @spec level(u32, u16) :: {u16, u16}
+  @spec level(u32, u16) :: {[u16], u16}
   def level(frame, peak) do
     v = signed(frame &&& 0xFFFF, 16)
     a = if v < 0, do: -v, else: v
     decayed = peak - (peak >>> 12)
     peak2 = if a > decayed, do: a, else: decayed
-    {peak2, peak2}
+    {[peak2], peak2}
   end
 
   # IQ bytes (I, Q, I, Q, ...; offset binary) -> one {I[15:8], Q[7:0]} word per sample, the
@@ -100,9 +100,9 @@ defmodule FMRadio do
     z
   end
 
-  @spec phase_step(u16, u16) :: {s16, u16}
+  @spec phase_step(u16, u16) :: {[s16], u16}
   def phase_step(ph, prev) do
-    {signed(ph - prev, 16), ph}
+    {[signed(ph - prev, 16)], ph}
   end
 
   @fir1 FMCoeffs.fir1()
@@ -131,7 +131,7 @@ defmodule FMRadio do
   @sin FMCoeffs.sin()
 
   @spec pilot_pll(s18, {u32, s32, s24, s24, u32, s32, s32, u32}) ::
-          {{{s18, s20}, {u8, s16, s16}}, {u32, s32, s24, s24, u32, s32, s32, u32}}
+          {[{{s18, s20}, {u8, s16, s16}}], {u32, s32, s24, s24, u32, s32, s32, u32}}
   def pilot_pll(x, st) do
     {theta, integ, i_lp, q_lp, win, si, sq, pilot} = st
     a = theta >>> 22
@@ -165,7 +165,7 @@ defmodule FMRadio do
       end
 
     window = {win2 >>> 14, signed(pilot2 &&& 0xFFFF, 16), signed(pilot2 >>> 16, 16)}
-    {{{x, m}, window}, {theta2, integ2, i2, q2, win2, si3, sq3, pilot2}}
+    {[{{x, m}, window}], {theta2, integ2, i2, q2, win2, si3, sq3, pilot2}}
   end
 
   # the two parts of what the PLL gives: the channels, the pilot's last window
@@ -193,7 +193,7 @@ defmodule FMRadio do
   # {L+R, L-R} -> a frame {R, L} (16 bits each): DC block (rounded, 2^-10), blend (0 = mono
   # .. 256 = full stereo, a level after the state), matrix, 50 us de-emphasis per channel,
   # saturation. Bit-exact with stereo_out.v.
-  @spec stereo_out({s22, s22}, {s22, s32, s32}, u9) :: {u32, {s22, s32, s32}}
+  @spec stereo_out({s22, s22}, {s22, s32, s32}, u9) :: {[u32], {s22, s32, s32}}
   def stereo_out(sd, st, blend) do
     {s, d} = sd
     {dc, yl, yr} = st
@@ -208,7 +208,7 @@ defmodule FMRadio do
     vr = yr2 >>> 8
     ol = sat16(vl)
     orr = sat16(vr)
-    {(ol &&& 0xFFFF) ||| (orr &&& 0xFFFF) <<< 16, {dc2, yl2, yr2}}
+    {[(ol &&& 0xFFFF) ||| (orr &&& 0xFFFF) <<< 16], {dc2, yl2, yr2}}
   end
 
   # The demodulator in stream functions, each one compared with the reference Verilog

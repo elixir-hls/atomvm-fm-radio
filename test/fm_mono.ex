@@ -17,7 +17,7 @@ defmodule FMMono do
   # L+R at 48 kHz (s22 in a word) -> a mono frame: DC block (rounded, 2^-10), 50 us
   # de-emphasis (y += ((v << 8) - y) * 87 >> 8), saturation to 16 bits. Bit-exact with
   # stereo_out.v at blend 0 (test/ref/mono_out.sh).
-  @spec deemphasis(s32, {s32, s32}) :: {u32, {s32, s32}}
+  @spec deemphasis(s32, {s32, s32}) :: {[u32], {s32, s32}}
   def deemphasis(s, st) do
     {dc, y} = st
     dc2 = dc + ((s - dc + 512) >>> 10)
@@ -25,7 +25,7 @@ defmodule FMMono do
     y2 = y + (((sp <<< 8) - y) * 87 >>> 8)
     v = y2 >>> 8
     o = if v > 32767, do: 32767, else: if(v < -32768, do: -32768, else: v)
-    {(o &&& 0xFFFF) ||| (o &&& 0xFFFF) <<< 16, {signed(dc2, 32), signed(y2, 32)}}
+    {[(o &&& 0xFFFF) ||| (o &&& 0xFFFF) <<< 16], {signed(dc2, 32), signed(y2, 32)}}
   end
 
   # MPX x -> L+R at 48 kHz (FIR /5)
