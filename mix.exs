@@ -83,7 +83,7 @@ defmodule ElixirHLSFMRadio.MixProject do
     opts = [runtime: false, nerves: [compile: true]]
 
     case System.get_env("NERVES_SYSTEM_KR260") do
-      nil -> {:nerves_system_kr260, [git: "https://github.com/elixir-hls/nerves_system_kr260.git", tag: "v0.3.0-usb.1"] ++ opts}
+      nil -> {:nerves_system_kr260, [git: "https://github.com/elixir-hls/nerves_system_kr260.git", tag: "v0.2.0-usb.1"] ++ opts}
       path -> {:nerves_system_kr260, [path: path] ++ opts}
     end
   end
