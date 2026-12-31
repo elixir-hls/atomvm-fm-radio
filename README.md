@@ -241,6 +241,9 @@ the panel are the same source, the board's parts and pins are in config/kr260.ex
 
 Mix fetches `ehls_kr260` and `ehls_nerves` from GitHub. To use local copies, set `EHLS_KR260=/path` and `EHLS_NERVES=/path`.
 
+The KR260 build needs Erlang/OTP 29 on the host, as on the board (with Elixir for OTP 29 and nerves_bootstrap),
+Vivado on `PATH` and the CIRCT binaries in `CIRCT_BIN`.
+
 ```sh
 export MIX_TARGET=kr260
 mix deps.get
